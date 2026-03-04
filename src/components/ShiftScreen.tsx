@@ -429,7 +429,6 @@ const gw: Record<string, React.CSSProperties> = {
   grid: {
     display: "grid",
     gridTemplateColumns: "1fr 1fr",
-    gridTemplateRows: "1fr 1fr",
     gap: "0.5rem",
   },
   zone: {
