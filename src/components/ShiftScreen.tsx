@@ -15,6 +15,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import type { Persona } from "./PersonaSelect";
+import type { ShiftSettings } from "./ShiftConfig";
 import {
   AlertEngine,
   type ActiveAlert,
@@ -26,7 +27,6 @@ import AlertCard from "./AlertCard";
 import DecisionSheet from "./DecisionSheet";
 import alertsRaw from "../../data/alerts-grocery.json";
 
-const SHIFT_DURATION_MS = 15 * 60 * 1000;
 const ALERT_DEFINITIONS = (
   alertsRaw as { _meta: unknown; alerts: AlertDefinition[] }
 ).alerts;
@@ -42,12 +42,13 @@ const ALERT_TYPE_TO_ZONE: Record<string, string> = {
 
 interface Props {
   persona: Persona;
+  config: ShiftSettings;
   onShiftEnd: (state: AlertEngineState) => void;
 }
 
 type ShiftPhase = "running" | "paused" | "ended";
 
-export default function ShiftScreen({ persona, onShiftEnd }: Props) {
+export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
   const [elapsed, setElapsed] = useState(0);
   const [activeAlerts, setActiveAlerts] = useState<ActiveAlert[]>([]);
   const [selectedAlertId, setSelectedAlertId] = useState<string | null>(null);
@@ -62,12 +63,12 @@ export default function ShiftScreen({ persona, onShiftEnd }: Props) {
 
   useEffect(() => {
     const engine = new AlertEngine(ALERT_DEFINITIONS, persona.id, "grocery_store");
-    const timer  = new ShiftTimer(Date.now().toString(), SHIFT_DURATION_MS);
+    const timer  = new ShiftTimer(Date.now().toString(), config.durationMs);
 
     engineRef.current = engine;
     timerRef.current  = timer;
 
-    engine.scheduleShift();
+    engine.scheduleShift(config.durationMs, config.maxAlerts);
 
     const unsubTimer = timer.on((event) => {
       if (event.type === "tick") {
@@ -89,7 +90,7 @@ export default function ShiftScreen({ persona, onShiftEnd }: Props) {
         timerRef.current.pause();
       }
     };
-  }, [persona.id]);
+  }, [persona.id, config.durationMs, config.maxAlerts]);
 
   const handleAlertSelect = useCallback((alertId: string) => {
     engineRef.current?.acknowledgeAlert(alertId);
@@ -116,7 +117,7 @@ export default function ShiftScreen({ persona, onShiftEnd }: Props) {
     }
   }
 
-  const remaining = Math.max(0, SHIFT_DURATION_MS - elapsed);
+  const remaining = Math.max(0, config.durationMs - elapsed);
   const timerColor =
     remaining < 2 * 60 * 1000 ? "#C85250" :
     remaining < 5 * 60 * 1000 ? "#E8A838" :
@@ -171,7 +172,7 @@ export default function ShiftScreen({ persona, onShiftEnd }: Props) {
         <div
           style={{
             ...s.progressFill,
-            width: `${(elapsed / SHIFT_DURATION_MS) * 100}%`,
+            width: `${(elapsed / config.durationMs) * 100}%`,
             backgroundColor: timerColor,
           }}
         />

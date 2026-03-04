@@ -136,33 +136,54 @@ export class AlertEngine {
   // ─── Scheduling ─────────────────────────────────────────────────────────────
 
   /**
-   * Schedules all non-cascade alerts that are visible to the current persona.
-   * Called once at shift start. Returns the scheduled activation times so the
-   * shift timer can drive tick() at the right moments.
+   * Schedules non-cascade alerts visible to the current persona.
+   *
+   * @param durationMs   Actual play time in ms. Spawn times from the JSON are
+   *                     designed for a 15-min shift and are scaled proportionally
+   *                     so alerts spread evenly across whatever duration is chosen.
+   * @param maxAlerts    Maximum number of alerts to schedule (density control).
+   *                     Alerts are prioritised by severity before trimming.
    */
-  scheduleShift(): Array<{ alert_id: string; activate_at_ms: number }> {
+  scheduleShift(
+    durationMs: number = 15 * 60 * 1000,
+    maxAlerts: number = 14
+  ): Array<{ alert_id: string; activate_at_ms: number }> {
+    const BASE_DURATION_MS = 15 * 60 * 1000;
+    const scale = durationMs / BASE_DURATION_MS;
+
+    // Collect all schedulable alerts for this persona
+    const candidates = Object.values(this.definitions).filter(
+      (def) =>
+        !def.is_cascade_child &&
+        def.persona_visibility.includes(this.state.persona_id) &&
+        def.spawn_time_range !== null
+    );
+
+    // Prioritise by severity so trimming drops less critical alerts first
+    const SEVERITY_ORDER = { critical: 0, medium: 1, low: 2 };
+    const sorted = [...candidates].sort(
+      (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]
+    );
+    const selected = sorted.slice(0, maxAlerts);
+
     const schedule: Array<{ alert_id: string; activate_at_ms: number }> = [];
 
-    for (const def of Object.values(this.definitions)) {
-      // Skip cascade children — they are scheduled when their parent fails
-      if (def.is_cascade_child) continue;
+    for (const def of selected) {
+      const range = def.spawn_time_range!;
 
-      // Skip alerts not visible to this persona
-      if (!def.persona_visibility.includes(this.state.persona_id)) continue;
+      // Scale spawn window to the chosen duration
+      const minMs = range.min_minutes * 60 * 1000 * scale;
+      const maxMs = range.max_minutes * 60 * 1000 * scale;
+      const activateAtMs = randomBetween(minMs, maxMs);
 
-      // Skip alerts without a spawn range (they only appear as cascade children)
-      if (!def.spawn_time_range) continue;
-
-      const activateAtMs = randomBetween(
-        def.spawn_time_range.min_minutes * 60 * 1000,
-        def.spawn_time_range.max_minutes * 60 * 1000
-      );
+      // Scale the consequence window by the same factor
+      const consequenceWindowMs = def.time_to_consequence_seconds * 1000 * scale;
 
       this.state.alerts[def.alert_id] = {
         definition: def,
         status: "scheduled",
         activated_at_ms: activateAtMs,
-        consequence_at_ms: activateAtMs + def.time_to_consequence_seconds * 1000,
+        consequence_at_ms: activateAtMs + consequenceWindowMs,
         illness_contribution: 0,
         spawned_children: [],
         acknowledged: false,
