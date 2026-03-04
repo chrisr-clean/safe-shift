@@ -1,69 +1,93 @@
 /**
  * App.tsx — SafeShift
  *
- * Top-level component. Currently a placeholder while game screens are built.
- * See docs/game-design.md for the full game loop this will eventually drive.
+ * Top-level game state router. Drives the game loop:
+ *   persona_select → shift → report
+ *
+ * See docs/game-design.md for the full loop design.
  */
 
+import { useState } from "react";
+import PersonaSelect, { type Persona } from "./components/PersonaSelect";
+
+type Screen = "persona_select" | "shift" | "report";
+
 export default function App() {
+  const [screen, setScreen] = useState<Screen>("persona_select");
+  const [persona, setPersona] = useState<Persona | null>(null);
+
+  function handlePersonaSelected(p: Persona) {
+    setPersona(p);
+    setScreen("shift");
+  }
+
+  if (screen === "persona_select") {
+    return <PersonaSelect onSelect={handlePersonaSelected} />;
+  }
+
+  // Shift and report screens are placeholders until built
   return (
-    <main style={styles.container}>
-      <h1 style={styles.title}>SafeShift</h1>
-      <p style={styles.tagline}>
-        Papa&rsquo;s Pizzeria meets food safety certification.
-      </p>
-      <p style={styles.status}>Game coming soon.</p>
-      <p style={styles.meta}>
-        Free &amp; open source &mdash;{" "}
-        <a
-          href="https://github.com/paulgCleansheet/safe-shift"
-          style={styles.link}
-        >
-          contribute on GitHub
-        </a>
-      </p>
+    <main style={styles.placeholder}>
+      <p style={styles.label}>Playing as</p>
+      <h2 style={{ ...styles.name, color: personaColor(persona!.id) }}>
+        {persona!.name}
+      </h2>
+      <p style={styles.role}>{persona!.role}</p>
+      <p style={styles.coming}>Shift screen coming next.</p>
+      <button style={styles.back} onClick={() => setScreen("persona_select")}>
+        ← Change persona
+      </button>
     </main>
   );
 }
 
+function personaColor(id: string): string {
+  return { maya: "#6BA3BE", darnell: "#E8A838", carmen: "#C85250" }[id] ?? "#fff";
+}
+
 const styles: Record<string, React.CSSProperties> = {
-  container: {
+  placeholder: {
     minHeight: "100vh",
+    backgroundColor: "#111827",
+    color: "#e8e8e8",
+    fontFamily: "'Segoe UI', system-ui, sans-serif",
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#1a1a2e",
-    color: "#e8e8e8",
-    fontFamily: "'Segoe UI', system-ui, sans-serif",
-    gap: "1rem",
+    gap: "0.5rem",
     padding: "2rem",
-    textAlign: "center",
   },
-  title: {
-    fontSize: "3rem",
-    fontWeight: 700,
+  label: {
     margin: 0,
-    color: "#6BA3BE",
+    fontSize: "0.85rem",
+    color: "#888",
+    textTransform: "uppercase",
+    letterSpacing: "0.08em",
   },
-  tagline: {
-    fontSize: "1.2rem",
+  name: {
+    margin: 0,
+    fontSize: "2.5rem",
+    fontWeight: 700,
+  },
+  role: {
     margin: 0,
     color: "#aaa",
-    fontStyle: "italic",
-  },
-  status: {
     fontSize: "1rem",
-    margin: 0,
+  },
+  coming: {
+    margin: "1.5rem 0 0",
     color: "#E8A838",
+    fontSize: "1rem",
   },
-  meta: {
-    fontSize: "0.85rem",
-    color: "#666",
-    margin: 0,
-  },
-  link: {
+  back: {
+    marginTop: "1rem",
+    backgroundColor: "transparent",
+    border: "none",
     color: "#6BA3BE",
-    textDecoration: "none",
+    fontSize: "0.9rem",
+    cursor: "pointer",
+    textDecoration: "underline",
+    padding: 0,
   },
 };
