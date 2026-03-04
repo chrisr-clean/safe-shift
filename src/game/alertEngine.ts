@@ -46,7 +46,7 @@ export interface ResolutionOption {
   quality: DecisionQuality;
   outcome: string;
   illness_delta: number;
-  cascade_triggers: string[];
+  cascade_triggers?: string[];
   educational_note?: string;
   source?: string;
   deferred_consequence_delay_seconds?: number;
@@ -236,7 +236,7 @@ export class AlertEngine {
     this.state.total_illness += option.illness_delta;
 
     // Trigger any cascades defined on the chosen option
-    for (const childId of option.cascade_triggers) {
+    for (const childId of option.cascade_triggers ?? []) {
       this.spawnCascadeChild(alertId, childId);
     }
 

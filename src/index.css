@@ -1,0 +1,28 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: #111827;
+}
+
+/* Alert severity pulse — critical alerts pulse to signal urgency */
+@keyframes pulse-critical {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.55; }
+}
+
+.alert-critical {
+  animation: pulse-critical 1.4s ease-in-out infinite;
+}
+
+/* Zone alert indicator dot */
+@keyframes zone-ping {
+  0%   { transform: scale(1); opacity: 1; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+
+.zone-ping {
+  animation: zone-ping 1.2s ease-out infinite;
+}

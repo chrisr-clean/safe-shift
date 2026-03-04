@@ -1,52 +1,76 @@
 /**
  * App.tsx — SafeShift
  *
- * Top-level game state router. Drives the game loop:
+ * Top-level game state router. Drives the core loop:
  *   persona_select → shift → report
  *
  * See docs/game-design.md for the full loop design.
  */
 
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import PersonaSelect, { type Persona } from "./components/PersonaSelect";
+import ShiftScreen from "./components/ShiftScreen";
+import type { AlertEngineState } from "./game/alertEngine";
 
 type Screen = "persona_select" | "shift" | "report";
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>("persona_select");
+  const [screen, setScreen]   = useState<Screen>("persona_select");
   const [persona, setPersona] = useState<Persona | null>(null);
+  const [shiftResult, setShiftResult] = useState<AlertEngineState | null>(null);
 
   function handlePersonaSelected(p: Persona) {
     setPersona(p);
     setScreen("shift");
   }
 
+  const handleShiftEnd = useCallback((state: AlertEngineState) => {
+    setShiftResult(state);
+    setScreen("report");
+  }, []);
+
   if (screen === "persona_select") {
     return <PersonaSelect onSelect={handlePersonaSelected} />;
   }
 
-  // Shift and report screens are placeholders until built
+  if (screen === "shift" && persona) {
+    return <ShiftScreen persona={persona} onShiftEnd={handleShiftEnd} />;
+  }
+
+  // Report screen — placeholder until built
+  const personaColor =
+    { maya: "#6BA3BE", darnell: "#E8A838", carmen: "#C85250" }[
+      persona?.id ?? ""
+    ] ?? "#fff";
+
   return (
-    <main style={styles.placeholder}>
-      <p style={styles.label}>Playing as</p>
-      <h2 style={{ ...styles.name, color: personaColor(persona!.id) }}>
-        {persona!.name}
-      </h2>
-      <p style={styles.role}>{persona!.role}</p>
-      <p style={styles.coming}>Shift screen coming next.</p>
-      <button style={styles.back} onClick={() => setScreen("persona_select")}>
-        ← Change persona
+    <main style={styles.report}>
+      <p style={styles.reportLabel}>Shift complete</p>
+      <h1 style={{ ...styles.illnessCount, color: shiftResult?.total_illness === 0 ? "#6BA3BE" : "#C85250" }}>
+        {shiftResult?.total_illness ?? 0}
+      </h1>
+      <p style={styles.illnessLabel}>
+        {shiftResult?.total_illness === 1 ? "person made sick" : "people made sick"}
+      </p>
+
+      <p style={styles.coming}>Full debrief coming next.</p>
+
+      <button
+        style={{ ...styles.restart, color: personaColor }}
+        onClick={() => {
+          setScreen("persona_select");
+          setPersona(null);
+          setShiftResult(null);
+        }}
+      >
+        Play again
       </button>
     </main>
   );
 }
 
-function personaColor(id: string): string {
-  return { maya: "#6BA3BE", darnell: "#E8A838", carmen: "#C85250" }[id] ?? "#fff";
-}
-
 const styles: Record<string, React.CSSProperties> = {
-  placeholder: {
+  report: {
     minHeight: "100vh",
     backgroundColor: "#111827",
     color: "#e8e8e8",
@@ -55,36 +79,37 @@ const styles: Record<string, React.CSSProperties> = {
     flexDirection: "column",
     alignItems: "center",
     justifyContent: "center",
-    gap: "0.5rem",
+    gap: "0.4rem",
     padding: "2rem",
+    textAlign: "center",
   },
-  label: {
+  reportLabel: {
     margin: 0,
-    fontSize: "0.85rem",
+    fontSize: "0.8rem",
     color: "#888",
     textTransform: "uppercase",
-    letterSpacing: "0.08em",
+    letterSpacing: "0.1em",
   },
-  name: {
-    margin: 0,
-    fontSize: "2.5rem",
+  illnessCount: {
+    margin: "0.25rem 0 0",
+    fontSize: "5rem",
     fontWeight: 700,
+    lineHeight: 1,
   },
-  role: {
+  illnessLabel: {
     margin: 0,
+    fontSize: "1.1rem",
     color: "#aaa",
-    fontSize: "1rem",
   },
   coming: {
-    margin: "1.5rem 0 0",
+    marginTop: "2rem",
     color: "#E8A838",
-    fontSize: "1rem",
+    fontSize: "0.9rem",
   },
-  back: {
-    marginTop: "1rem",
-    backgroundColor: "transparent",
+  restart: {
+    marginTop: "0.5rem",
+    background: "none",
     border: "none",
-    color: "#6BA3BE",
     fontSize: "0.9rem",
     cursor: "pointer",
     textDecoration: "underline",
