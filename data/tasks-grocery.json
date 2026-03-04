@@ -1,0 +1,88 @@
+{
+  "_meta": {
+    "environment": "grocery_store",
+    "notes": "Operational job tasks that appear alongside safety alerts. Missing tasks hits job performance score. duration_seconds is how long the player must actively work on the task to complete it. window_seconds is how long the task stays available before it auto-expires. Both are scaled by the same shift duration ratio as alert spawn times."
+  },
+  "tasks": [
+    {
+      "task_id": "restock_dairy",
+      "title": "Dairy Case Needs Restocking",
+      "description": "The low-fat milk section is nearly empty. Customers are checking and moving on.",
+      "duration_seconds": 50,
+      "window_seconds": 360,
+      "performance_impact": -15,
+      "persona_visibility": ["maya", "darnell", "carmen"],
+      "spawn_time_range": { "min_minutes": 2, "max_minutes": 5 }
+    },
+    {
+      "task_id": "serve_deli_customer",
+      "title": "Customer Waiting at Deli Counter",
+      "description": "A customer has been at the counter for two minutes. They look impatient.",
+      "duration_seconds": 30,
+      "window_seconds": 150,
+      "performance_impact": -20,
+      "persona_visibility": ["maya", "carmen"],
+      "spawn_time_range": { "min_minutes": 3, "max_minutes": 6 }
+    },
+    {
+      "task_id": "face_shelves",
+      "title": "Manager Wants Shelves Faced",
+      "description": "Products on aisle 4 are pushed back and disorganized. Manager mentioned it before your shift.",
+      "duration_seconds": 90,
+      "window_seconds": 600,
+      "performance_impact": -10,
+      "persona_visibility": ["darnell", "carmen"],
+      "spawn_time_range": { "min_minutes": 1, "max_minutes": 4 }
+    },
+    {
+      "task_id": "process_return",
+      "title": "Customer Return at Service Desk",
+      "description": "A customer wants to return a deli item. They've been waiting at the service desk.",
+      "duration_seconds": 40,
+      "window_seconds": 240,
+      "performance_impact": -15,
+      "persona_visibility": ["maya", "carmen"],
+      "spawn_time_range": { "min_minutes": 4, "max_minutes": 8 }
+    },
+    {
+      "task_id": "sign_vendor_paperwork",
+      "title": "Vendor Needs Paperwork Signed",
+      "description": "The beverage vendor is waiting at the back. They have three more stops today.",
+      "duration_seconds": 20,
+      "window_seconds": 180,
+      "performance_impact": -10,
+      "persona_visibility": ["darnell", "carmen"],
+      "spawn_time_range": { "min_minutes": 5, "max_minutes": 9 }
+    },
+    {
+      "task_id": "clean_spill_produce",
+      "title": "Spill in Produce Aisle",
+      "description": "Someone knocked over a display. Water and grapes on the floor — slip hazard.",
+      "duration_seconds": 45,
+      "window_seconds": 300,
+      "performance_impact": -20,
+      "persona_visibility": ["maya", "darnell", "carmen"],
+      "spawn_time_range": { "min_minutes": 6, "max_minutes": 10 }
+    },
+    {
+      "task_id": "assist_customer_question",
+      "title": "Customer Asking for Help",
+      "description": "An elderly customer is looking confused near the deli. They've waved at two employees already.",
+      "duration_seconds": 25,
+      "window_seconds": 200,
+      "performance_impact": -10,
+      "persona_visibility": ["maya", "darnell", "carmen"],
+      "spawn_time_range": { "min_minutes": 7, "max_minutes": 11 }
+    },
+    {
+      "task_id": "update_price_tags",
+      "title": "Price Tags Need Updating",
+      "description": "Weekly sale started this morning. Twelve items in your section still show last week's price.",
+      "duration_seconds": 80,
+      "window_seconds": 540,
+      "performance_impact": -10,
+      "persona_visibility": ["darnell", "carmen"],
+      "spawn_time_range": { "min_minutes": 2, "max_minutes": 6 }
+    }
+  ]
+}

@@ -1,14 +1,14 @@
 /**
  * ShiftScreen.tsx — SafeShift
  *
- * The core gameplay screen. 15 minutes, time-gated — not completion-gated.
- * An unresolved alert is a choice. The queue never fully clears. That's the point.
+ * The core gameplay screen. Time-gated — not completion-gated.
+ * Safety alerts and operational job tasks compete for the same attention.
  *
  * Layout (mobile-first):
- *   [Header: persona + countdown timer]
+ *   [Header: persona + countdown timer + performance indicator]
  *   [Game world: top-down grocery store zones with alert indicators]
- *   [Alert stack: scrollable card list]
- *   [Decision sheet: bottom sheet modal on card tap]
+ *   [Queue: safety alerts (red/orange) and job tasks (green) interleaved]
+ *   [Decision sheet or Task sheet: bottom sheet on card tap]
  *
  * See docs/game-design.md for design rationale.
  */
@@ -22,63 +22,85 @@ import {
   type AlertDefinition,
   type AlertEngineState,
 } from "../game/alertEngine";
+import {
+  TaskEngine,
+  type ActiveTask,
+  type TaskDefinition,
+  performanceRating,
+} from "../game/taskEngine";
 import { ShiftTimer, formatShiftTime } from "../game/shiftTimer";
 import AlertCard from "./AlertCard";
 import DecisionSheet from "./DecisionSheet";
+import TaskCard from "./TaskCard";
+import TaskSheet from "./TaskSheet";
 import alertsRaw from "../../data/alerts-grocery.json";
+import tasksRaw  from "../../data/tasks-grocery.json";
 
 const ALERT_DEFINITIONS = (
   alertsRaw as { _meta: unknown; alerts: AlertDefinition[] }
 ).alerts;
 
+const TASK_DEFINITIONS = (
+  tasksRaw as { _meta: unknown; tasks: TaskDefinition[] }
+).tasks;
+
 // Maps alert types to grocery store zones for the game world display
 const ALERT_TYPE_TO_ZONE: Record<string, string> = {
-  temperature:    "walkin",
-  contamination:  "deli",
-  receiving:      "dock",
-  documentation:  "office",
-  personnel:      "floor",
+  temperature:   "walkin",
+  contamination: "deli",
+  receiving:     "dock",
+  documentation: "office",
+  personnel:     "floor",
 };
 
 interface Props {
   persona: Persona;
   config: ShiftSettings;
-  onShiftEnd: (state: AlertEngineState) => void;
+  onShiftEnd: (alertState: AlertEngineState, performanceScore: number) => void;
 }
 
 type ShiftPhase = "running" | "paused" | "ended";
 
 export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
-  const [elapsed, setElapsed] = useState(0);
+  const [elapsed, setElapsed]           = useState(0);
   const [activeAlerts, setActiveAlerts] = useState<ActiveAlert[]>([]);
+  const [activeTasks, setActiveTasks]   = useState<ActiveTask[]>([]);
   const [selectedAlertId, setSelectedAlertId] = useState<string | null>(null);
-  const [phase, setPhase] = useState<ShiftPhase>("running");
+  const [selectedTaskId, setSelectedTaskId]   = useState<string | null>(null);
+  const [perfScore, setPerfScore]       = useState(100);
+  const [phase, setPhase]               = useState<ShiftPhase>("running");
 
-  const engineRef = useRef<AlertEngine | null>(null);
-  const timerRef  = useRef<ShiftTimer  | null>(null);
+  const alertEngineRef = useRef<AlertEngine | null>(null);
+  const taskEngineRef  = useRef<TaskEngine  | null>(null);
+  const timerRef       = useRef<ShiftTimer  | null>(null);
 
-  // Keep onShiftEnd stable across renders without adding it to the effect dep array
   const onShiftEndRef = useRef(onShiftEnd);
   useEffect(() => { onShiftEndRef.current = onShiftEnd; }, [onShiftEnd]);
 
   useEffect(() => {
-    const engine = new AlertEngine(ALERT_DEFINITIONS, persona.id, "grocery_store");
-    const timer  = new ShiftTimer(Date.now().toString(), config.durationMs);
+    const alertEngine = new AlertEngine(ALERT_DEFINITIONS, persona.id, "grocery_store");
+    const taskEngine  = new TaskEngine(TASK_DEFINITIONS, persona.id);
+    const timer       = new ShiftTimer(Date.now().toString(), config.durationMs);
 
-    engineRef.current = engine;
-    timerRef.current  = timer;
+    alertEngineRef.current = alertEngine;
+    taskEngineRef.current  = taskEngine;
+    timerRef.current       = timer;
 
-    engine.scheduleShift(config.durationMs, config.maxAlerts);
+    alertEngine.scheduleShift(config.durationMs, config.maxAlerts);
+    taskEngine.scheduleShift(config.durationMs, Math.ceil(config.maxAlerts * 0.6));
 
     const unsubTimer = timer.on((event) => {
       if (event.type === "tick") {
-        engine.tick(event.elapsed_ms);
+        alertEngine.tick(event.elapsed_ms);
+        taskEngine.tick(event.elapsed_ms);
         setElapsed(event.elapsed_ms);
-        setActiveAlerts([...engine.getActiveAlerts()]);
+        setActiveAlerts([...alertEngine.getActiveAlerts()]);
+        setActiveTasks([...taskEngine.getActiveTasks()]);
+        setPerfScore(taskEngine.getPerformanceScore());
       }
       if (event.type === "shift_ended") {
         setPhase("ended");
-        onShiftEndRef.current(engine.getState());
+        onShiftEndRef.current(alertEngine.getState(), taskEngine.getPerformanceScore());
       }
     });
 
@@ -86,36 +108,58 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
 
     return () => {
       unsubTimer();
-      if (timerRef.current?.isRunning()) {
-        timerRef.current.pause();
-      }
+      if (timerRef.current?.isRunning()) timerRef.current.pause();
     };
   }, [persona.id, config.durationMs, config.maxAlerts]);
 
+  // ── Alert handlers ──────────────────────────────────────────────────────────
+
   const handleAlertSelect = useCallback((alertId: string) => {
-    engineRef.current?.acknowledgeAlert(alertId);
+    alertEngineRef.current?.acknowledgeAlert(alertId);
     setSelectedAlertId(alertId);
+    setSelectedTaskId(null);
   }, []);
 
   const handleDecision = useCallback((alertId: string, optionId: string) => {
-    const engine = engineRef.current;
+    const engine = alertEngineRef.current;
     if (!engine) return;
     engine.resolveAlert(alertId, optionId);
     setActiveAlerts([...engine.getActiveAlerts()]);
     setSelectedAlertId(null);
   }, []);
 
+  // ── Task handlers ───────────────────────────────────────────────────────────
+
+  const handleTaskSelect = useCallback((taskId: string) => {
+    setSelectedTaskId(taskId);
+    setSelectedAlertId(null);
+  }, []);
+
+  const handleTaskStart = useCallback((taskId: string) => {
+    const engine = taskEngineRef.current;
+    if (!engine) return;
+    engine.startWork(taskId, timerRef.current ? timerRef.current.getElapsed() : 0);
+    setActiveTasks([...engine.getActiveTasks()]);
+    setPerfScore(engine.getPerformanceScore());
+  }, []);
+
+  const handleTaskInterrupt = useCallback((taskId: string) => {
+    const engine = taskEngineRef.current;
+    if (!engine) return;
+    engine.interruptWork(taskId, timerRef.current ? timerRef.current.getElapsed() : 0);
+    setActiveTasks([...engine.getActiveTasks()]);
+  }, []);
+
+  // ── Pause ───────────────────────────────────────────────────────────────────
+
   function togglePause() {
     const timer = timerRef.current;
     if (!timer) return;
-    if (phase === "running") {
-      timer.pause();
-      setPhase("paused");
-    } else if (phase === "paused") {
-      timer.resume();
-      setPhase("running");
-    }
+    if (phase === "running") { timer.pause(); setPhase("paused"); }
+    else if (phase === "paused") { timer.resume(); setPhase("running"); }
   }
+
+  // ── Derived display values ──────────────────────────────────────────────────
 
   const remaining = Math.max(0, config.durationMs - elapsed);
   const timerColor =
@@ -126,20 +170,22 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
   const personaColor =
     { maya: "#6BA3BE", darnell: "#E8A838", carmen: "#C85250" }[persona.id] ?? "#fff";
 
-  // Which zones have active alerts (for game world indicators)
-  const alertZones = new Set(
-    activeAlerts.map((a) => ALERT_TYPE_TO_ZONE[a.definition.alert_type])
-  );
+  const alertZones = new Set(activeAlerts.map((a) => ALERT_TYPE_TO_ZONE[a.definition.alert_type]));
   const criticalZones = new Set(
-    activeAlerts
-      .filter((a) => a.definition.severity === "critical")
+    activeAlerts.filter((a) => a.definition.severity === "critical")
       .map((a) => ALERT_TYPE_TO_ZONE[a.definition.alert_type])
   );
 
   const selectedAlert = selectedAlertId
     ? (activeAlerts.find((a) => a.definition.alert_id === selectedAlertId) ??
-       engineRef.current?.getAlertById(selectedAlertId))
+       alertEngineRef.current?.getAlertById(selectedAlertId))
     : null;
+
+  const selectedTask = selectedTaskId
+    ? taskEngineRef.current?.getTaskById(selectedTaskId)
+    : null;
+
+  const perf = performanceRating(perfScore);
 
   return (
     <div style={s.screen}>
@@ -153,7 +199,8 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
           </div>
         </div>
 
-        <div style={s.timerArea}>
+        <div style={s.rightHeader}>
+          <span style={{ ...s.perfLabel, color: perf.color }}>{perf.label}</span>
           <span style={{ ...s.timer, color: timerColor }}>
             {formatShiftTime(remaining)}
           </span>
@@ -181,28 +228,54 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
       {/* ── Game world ── */}
       <GameWorld alertZones={alertZones} criticalZones={criticalZones} />
 
-      {/* ── Alert stack ── */}
-      <div style={s.alertSection}>
-        <div style={s.alertHeader}>
-          <span style={s.alertLabel}>Active alerts</span>
-          {activeAlerts.length > 0 && (
-            <span style={s.alertCount}>{activeAlerts.length}</span>
-          )}
-        </div>
+      {/* ── Unified queue: alerts + tasks ── */}
+      <div style={s.queueSection}>
 
-        {activeAlerts.length === 0 ? (
-          <p style={s.noAlerts}>Queue clear — enjoy it while it lasts.</p>
-        ) : (
-          <div style={s.alertList}>
-            {activeAlerts.map((alert) => (
-              <AlertCard
-                key={alert.definition.alert_id}
-                alert={alert}
-                elapsed={elapsed}
-                onSelect={handleAlertSelect}
-              />
-            ))}
-          </div>
+        {/* Safety alerts */}
+        {activeAlerts.length > 0 && (
+          <>
+            <div style={s.sectionHeader}>
+              <span style={s.sectionLabel}>Safety alerts</span>
+              <span style={s.alertCount}>{activeAlerts.length}</span>
+            </div>
+            <div style={s.cardList}>
+              {activeAlerts.map((alert) => (
+                <AlertCard
+                  key={alert.definition.alert_id}
+                  alert={alert}
+                  elapsed={elapsed}
+                  onSelect={handleAlertSelect}
+                />
+              ))}
+            </div>
+          </>
+        )}
+
+        {/* Job tasks */}
+        {activeTasks.length > 0 && (
+          <>
+            <div style={{ ...s.sectionHeader, marginTop: activeAlerts.length > 0 ? "1rem" : 0 }}>
+              <span style={{ ...s.sectionLabel, color: "#4ade80" }}>Job tasks</span>
+              <span style={s.taskCount}>{activeTasks.length}</span>
+            </div>
+            <div style={s.cardList}>
+              {activeTasks.map((task) => (
+                <TaskCard
+                  key={task.definition.task_id}
+                  task={task}
+                  elapsed={elapsed}
+                  progressFraction={
+                    taskEngineRef.current?.progressFraction(task, elapsed) ?? 0
+                  }
+                  onSelect={handleTaskSelect}
+                />
+              ))}
+            </div>
+          </>
+        )}
+
+        {activeAlerts.length === 0 && activeTasks.length === 0 && (
+          <p style={s.queueClear}>Queue clear — enjoy it while it lasts.</p>
         )}
       </div>
 
@@ -216,7 +289,7 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
         </div>
       )}
 
-      {/* ── Decision sheet ── */}
+      {/* ── Decision sheet (safety alert) ── */}
       {selectedAlert && selectedAlertId && (
         <DecisionSheet
           alert={selectedAlert}
@@ -224,20 +297,31 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
           onClose={() => setSelectedAlertId(null)}
         />
       )}
+
+      {/* ── Task sheet (job task) ── */}
+      {selectedTask && selectedTaskId && (
+        <TaskSheet
+          task={selectedTask}
+          elapsed={elapsed}
+          progressFraction={
+            taskEngineRef.current?.progressFraction(selectedTask, elapsed) ?? 0
+          }
+          onStart={handleTaskStart}
+          onInterrupt={handleTaskInterrupt}
+          onClose={() => setSelectedTaskId(null)}
+        />
+      )}
     </div>
   );
 }
 
 // ─── Game World ───────────────────────────────────────────────────────────────
-//
-// Top-down grocery store zone map. No sprites yet — zones are labeled tiles.
-// Alert indicators pulse on zones with active alerts.
 
 const ZONES = [
-  { id: "walkin",  label: "Walk-in Cooler",  emoji: "❄️",  col: 1, row: 1 },
-  { id: "deli",    label: "Deli Counter",    emoji: "🔪",  col: 2, row: 1 },
-  { id: "dock",    label: "Receiving Dock",  emoji: "📦",  col: 1, row: 2 },
-  { id: "floor",   label: "Sales Floor",     emoji: "🛒",  col: 2, row: 2 },
+  { id: "walkin", label: "Walk-in Cooler", emoji: "❄️", col: 1, row: 1 },
+  { id: "deli",   label: "Deli Counter",   emoji: "🔪", col: 2, row: 1 },
+  { id: "dock",   label: "Receiving Dock", emoji: "📦", col: 1, row: 2 },
+  { id: "floor",  label: "Sales Floor",    emoji: "🛒", col: 2, row: 2 },
 ] as const;
 
 function GameWorld({
@@ -253,29 +337,22 @@ function GameWorld({
         {ZONES.map((zone) => {
           const hasAlert   = alertZones.has(zone.id);
           const isCritical = criticalZones.has(zone.id);
-          const indicatorColor = isCritical ? "#C85250" : "#E8A838";
+          const color = isCritical ? "#C85250" : "#E8A838";
 
           return (
             <div
               key={zone.id}
               style={{
                 ...gw.zone,
-                gridColumn: zone.col,
-                gridRow: zone.row,
-                borderColor: hasAlert ? indicatorColor : "#1f2937",
+                borderColor: hasAlert ? color : "#1f2937",
               }}
             >
               <span style={gw.zoneEmoji} aria-hidden>{zone.emoji}</span>
               <span style={gw.zoneLabel}>{zone.label}</span>
-
-              {/* Alert indicator dot */}
               {hasAlert && (
                 <div style={gw.indicatorWrap} aria-hidden>
-                  <div
-                    style={{ ...gw.indicatorDot, backgroundColor: indicatorColor }}
-                    className="zone-ping"
-                  />
-                  <div style={{ ...gw.indicatorDot, backgroundColor: indicatorColor, position: "absolute" }} />
+                  <div style={{ ...gw.dot, backgroundColor: color }} className="zone-ping" />
+                  <div style={{ ...gw.dot, backgroundColor: color, position: "absolute" }} />
                 </div>
               )}
             </div>
@@ -326,10 +403,15 @@ const s: Record<string, React.CSSProperties> = {
     fontSize: "0.72rem",
     color: "#888",
   },
-  timerArea: {
+  rightHeader: {
     display: "flex",
     alignItems: "center",
     gap: "0.6rem",
+  },
+  perfLabel: {
+    fontSize: "0.68rem",
+    fontWeight: 600,
+    letterSpacing: "0.04em",
   },
   timer: {
     fontSize: "1.6rem",
@@ -357,19 +439,19 @@ const s: Record<string, React.CSSProperties> = {
     borderRadius: 99,
     transition: "width 0.5s linear, background-color 1s",
   },
-  alertSection: {
+  queueSection: {
     flex: 1,
-    padding: "0 1rem 1.5rem",
+    padding: "0.5rem 1rem 1.5rem",
     overflow: "auto",
   },
-  alertHeader: {
+  sectionHeader: {
     display: "flex",
     alignItems: "center",
     gap: "0.5rem",
-    padding: "0.75rem 0 0.5rem",
+    padding: "0.5rem 0 0.4rem",
   },
-  alertLabel: {
-    fontSize: "0.75rem",
+  sectionLabel: {
+    fontSize: "0.72rem",
     fontWeight: 700,
     textTransform: "uppercase",
     letterSpacing: "0.07em",
@@ -378,21 +460,29 @@ const s: Record<string, React.CSSProperties> = {
   alertCount: {
     backgroundColor: "#C85250",
     color: "#fff",
-    fontSize: "0.7rem",
+    fontSize: "0.65rem",
     fontWeight: 700,
     borderRadius: 99,
-    padding: "1px 7px",
+    padding: "1px 6px",
   },
-  alertList: {
+  taskCount: {
+    backgroundColor: "#14532d",
+    color: "#4ade80",
+    fontSize: "0.65rem",
+    fontWeight: 700,
+    borderRadius: 99,
+    padding: "1px 6px",
+  },
+  cardList: {
     display: "flex",
     flexDirection: "column",
-    gap: "0.6rem",
+    gap: "0.5rem",
   },
-  noAlerts: {
+  queueClear: {
     color: "#555",
     fontSize: "0.85rem",
     fontStyle: "italic",
-    margin: "0.5rem 0 0",
+    margin: "0.75rem 0 0",
   },
   pauseOverlay: {
     position: "fixed",
@@ -461,7 +551,7 @@ const gw: Record<string, React.CSSProperties> = {
     width: 10,
     height: 10,
   },
-  indicatorDot: {
+  dot: {
     width: 10,
     height: 10,
     borderRadius: "50%",

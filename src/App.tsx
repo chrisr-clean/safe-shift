@@ -10,6 +10,7 @@ import PersonaSelect, { type Persona } from "./components/PersonaSelect";
 import ShiftConfigScreen, { type ShiftSettings } from "./components/ShiftConfig";
 import ShiftScreen from "./components/ShiftScreen";
 import type { AlertEngineState } from "./game/alertEngine";
+import { performanceRating } from "./game/taskEngine";
 
 type Screen = "persona_select" | "shift_config" | "shift" | "report";
 
@@ -17,7 +18,8 @@ export default function App() {
   const [screen, setScreen]       = useState<Screen>("persona_select");
   const [persona, setPersona]     = useState<Persona | null>(null);
   const [config, setConfig]       = useState<ShiftSettings | null>(null);
-  const [shiftResult, setShiftResult] = useState<AlertEngineState | null>(null);
+  const [shiftResult, setShiftResult]   = useState<AlertEngineState | null>(null);
+  const [perfScore, setPerfScore]       = useState<number>(100);
 
   function handlePersonaSelected(p: Persona) {
     setPersona(p);
@@ -29,8 +31,9 @@ export default function App() {
     setScreen("shift");
   }
 
-  const handleShiftEnd = useCallback((state: AlertEngineState) => {
+  const handleShiftEnd = useCallback((state: AlertEngineState, score: number) => {
     setShiftResult(state);
+    setPerfScore(score);
     setScreen("report");
   }, []);
 
@@ -64,20 +67,27 @@ export default function App() {
       persona?.id ?? ""
     ] ?? "#fff";
 
+  const perf = performanceRating(perfScore);
+
   return (
     <main style={styles.report}>
       <p style={styles.reportLabel}>Shift complete</p>
-      <h1
-        style={{
-          ...styles.illnessCount,
-          color: shiftResult?.total_illness === 0 ? "#6BA3BE" : "#C85250",
-        }}
-      >
+
+      {/* Illness count — headline */}
+      <h1 style={{ ...styles.illnessCount, color: shiftResult?.total_illness === 0 ? "#6BA3BE" : "#C85250" }}>
         {shiftResult?.total_illness ?? 0}
       </h1>
       <p style={styles.illnessLabel}>
         {shiftResult?.total_illness === 1 ? "person made sick" : "people made sick"}
       </p>
+
+      {/* Job performance — secondary */}
+      <div style={styles.perfBlock}>
+        <span style={styles.perfDivider}>·</span>
+        <span style={{ ...styles.perfRating, color: perf.color }}>{perf.label}</span>
+        <span style={styles.perfSub}>on the job</span>
+      </div>
+
       <p style={styles.meta}>
         {config?.durationLabel} · {config?.densityLabel} · {persona?.name}
       </p>
@@ -89,6 +99,7 @@ export default function App() {
           setPersona(null);
           setConfig(null);
           setShiftResult(null);
+          setPerfScore(100);
         }}
       >
         Play again
@@ -133,6 +144,24 @@ const styles: Record<string, React.CSSProperties> = {
     margin: "0.25rem 0 0",
     fontSize: "0.78rem",
     color: "#555",
+  },
+  perfBlock: {
+    display: "flex",
+    alignItems: "baseline",
+    gap: "0.4rem",
+    marginTop: "0.75rem",
+  },
+  perfDivider: {
+    color: "#444",
+    fontSize: "1rem",
+  },
+  perfRating: {
+    fontSize: "1.1rem",
+    fontWeight: 700,
+  },
+  perfSub: {
+    fontSize: "0.82rem",
+    color: "#888",
   },
   coming: {
     marginTop: "2rem",
