@@ -77,6 +77,26 @@ You'll get comfortable with solo AI-assisted coding here. After that, we'll intr
 
 ---
 
+## Game Design
+
+The full game design document lives at [`docs/game-design.md`](docs/game-design.md). Read it before writing any game logic. It defines:
+
+- Visual style and art direction (2D top-down, Stardew Valley angle)
+- Core game loop and shift mechanics
+- Persona system (Maya, Darnell, Carmen) and mechanical modifiers
+- Alert schema and cascade system
+- End-of-shift report design
+- v1 scope boundary
+- Verification checklist for implementation completeness
+
+**Key design decisions locked for v1:**
+- 15-minute time-gated shift (not completion-gated — an unresolved alert is a choice)
+- Grocery store only
+- Illness count as primary metric, not a score
+- FDA/USDA as primary content source; ServSafe as reference layer
+
+---
+
 ## Key Reference Material
 
 - FDA Food Code (temperature danger zone: 40°F–140°F / 4°C–60°C)

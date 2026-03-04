@@ -1,0 +1,176 @@
+{
+  "_meta": {
+    "source": "ServSafe Manager Certification, 7th Edition",
+    "notes": "Maps SafeShift educational tags and alert types to ServSafe Manager certification domains. This is a reference layer — it does not replace FDA/USDA as primary citation source. Use this to help players understand which exam domains their in-game failures map to.",
+    "disclaimer": "ServSafe is a registered trademark of the National Restaurant Association Educational Foundation. This mapping is for educational reference only and does not imply endorsement."
+  },
+  "domains": [
+    {
+      "domain_id": "providing_safe_food",
+      "name": "Providing Safe Food",
+      "servsafe_chapter": 1,
+      "description": "Understanding foodborne illness, how food becomes unsafe, and the manager's role in food safety.",
+      "key_concepts": [
+        "Foodborne illness definition and statistics",
+        "High-risk populations (elderly, immunocompromised, pregnant, young children)",
+        "The five most common risk factors for foodborne illness",
+        "Manager/Person-in-Charge responsibilities"
+      ]
+    },
+    {
+      "domain_id": "forms_of_contamination",
+      "name": "Forms of Contamination",
+      "servsafe_chapter": 2,
+      "description": "Biological, chemical, and physical contamination — how it happens and how to prevent it.",
+      "key_concepts": [
+        "Biological contamination: bacteria, viruses, parasites, fungi",
+        "Chemical contamination: cleaning chemicals, pesticides, toxic metals",
+        "Physical contamination: glass, metal, bones",
+        "Deliberate contamination (FDA food defense)",
+        "Allergen cross-contact"
+      ]
+    },
+    {
+      "domain_id": "safe_food_handler",
+      "name": "The Safe Food Handler",
+      "servsafe_chapter": 3,
+      "description": "Personal hygiene, handwashing, illness policies, and reporting requirements.",
+      "key_concepts": [
+        "When and how to wash hands",
+        "Bare-hand contact restrictions",
+        "Illness reporting requirements",
+        "Exclusion vs. restriction for ill employees",
+        "Personal hygiene: jewelry, nail polish, hair restraints"
+      ]
+    },
+    {
+      "domain_id": "flow_of_food",
+      "name": "The Flow of Food",
+      "servsafe_chapter": "4-6",
+      "description": "Safe food handling from purchasing through serving: receiving, storage, preparation, cooking, holding, cooling, reheating.",
+      "key_concepts": [
+        "Temperature danger zone (41°F–135°F in ServSafe; 40°F–140°F per FDA Food Code — use FDA as primary)",
+        "Minimum internal cooking temperatures",
+        "Hot holding (135°F+) and cold holding (41°F or below)",
+        "Two-stage cooling process",
+        "FIFO stock rotation",
+        "Time-temperature abuse",
+        "Cross-contamination prevention during prep"
+      ]
+    },
+    {
+      "domain_id": "food_safety_management_systems",
+      "name": "Food Safety Management Systems",
+      "servsafe_chapter": 9,
+      "description": "HACCP principles, active managerial control, and food safety program implementation.",
+      "key_concepts": [
+        "Seven HACCP principles",
+        "Critical control points (CCPs)",
+        "Critical limits",
+        "Monitoring procedures",
+        "Corrective actions",
+        "Verification and recordkeeping",
+        "Active managerial control concept"
+      ]
+    },
+    {
+      "domain_id": "safe_facilities",
+      "name": "Safe Facilities and Pest Management",
+      "servsafe_chapter": 10,
+      "description": "Equipment, facility design, and pest control requirements.",
+      "key_concepts": [
+        "NSF-certified equipment",
+        "Proper equipment maintenance",
+        "Pest identification and prevention",
+        "Integrated pest management (IPM)",
+        "Facility design for food safety"
+      ]
+    },
+    {
+      "domain_id": "cleaning_and_sanitizing",
+      "name": "Cleaning and Sanitizing",
+      "servsafe_chapter": 11,
+      "description": "The difference between cleaning and sanitizing, and how to do both correctly.",
+      "key_concepts": [
+        "Cleaning vs. sanitizing (cleaning removes dirt; sanitizing reduces pathogens)",
+        "Sanitizer types: chlorine, iodine, quaternary ammonium",
+        "Correct sanitizer concentrations and contact times",
+        "Clean-in-place (CIP) vs. manual cleaning",
+        "Cleaning frequency for food-contact surfaces (every 4 hours in continuous use)",
+        "Three-compartment sink procedure"
+      ]
+    },
+    {
+      "domain_id": "purchasing_receiving_storing",
+      "name": "Purchasing, Receiving, and Storing",
+      "servsafe_chapter": "4 (partial)",
+      "description": "Safe purchasing from approved sources, proper receiving procedures, and storage requirements.",
+      "key_concepts": [
+        "Purchasing from approved, reputable suppliers",
+        "Temperature checks at receiving",
+        "Rejection criteria (temperature, packaging, smell, color)",
+        "Shellstock identification tags",
+        "Proper storage temperatures and locations",
+        "FIFO rotation"
+      ]
+    }
+  ],
+  "educational_tag_mapping": {
+    "cold_holding_temperature": {
+      "primary_domain": "flow_of_food",
+      "servsafe_chapter": 6,
+      "servsafe_section": "Cold Holding",
+      "exam_domain": "The Flow of Food: Storing",
+      "fda_citation": "FDA Food Code 2022, Section 3-501.16(B)"
+    },
+    "time_temperature_abuse": {
+      "primary_domain": "flow_of_food",
+      "servsafe_chapter": "4-6",
+      "servsafe_section": "Time-Temperature Control",
+      "exam_domain": "The Flow of Food",
+      "fda_citation": "FDA Food Code 2022, Section 3-501.19"
+    },
+    "receiving_inspection": {
+      "primary_domain": "purchasing_receiving_storing",
+      "servsafe_chapter": 4,
+      "servsafe_section": "Receiving",
+      "exam_domain": "The Flow of Food: Purchasing and Receiving",
+      "fda_citation": "FDA Food Code 2022, Section 3-202.11"
+    },
+    "cleaning_sanitizing_equipment": {
+      "primary_domain": "cleaning_and_sanitizing",
+      "servsafe_chapter": 11,
+      "servsafe_section": "Cleaning and Sanitizing Surfaces",
+      "exam_domain": "Cleaning and Sanitizing",
+      "fda_citation": "FDA Food Code 2022, Section 4-602.11"
+    },
+    "allergen_management": {
+      "primary_domain": "forms_of_contamination",
+      "servsafe_chapter": 2,
+      "servsafe_section": "Allergens",
+      "exam_domain": "Forms of Contamination: Allergens",
+      "fda_citation": "FDA Food Code 2022, Section 3-603.11; Food Allergen Labeling and Consumer Protection Act"
+    },
+    "fifo_stock_rotation": {
+      "primary_domain": "purchasing_receiving_storing",
+      "servsafe_chapter": 4,
+      "servsafe_section": "Storing",
+      "exam_domain": "The Flow of Food: Purchasing and Receiving",
+      "fda_citation": "FDA Food Code 2022, Section 3-101.11"
+    },
+    "personnel_hygiene_ill_worker": {
+      "primary_domain": "safe_food_handler",
+      "servsafe_chapter": 3,
+      "servsafe_section": "Illness and Reporting",
+      "exam_domain": "The Safe Food Handler",
+      "fda_citation": "FDA Food Code 2022, Section 2-201.11"
+    },
+    "haccp_documentation": {
+      "primary_domain": "food_safety_management_systems",
+      "servsafe_chapter": 9,
+      "servsafe_section": "HACCP and Recordkeeping",
+      "exam_domain": "Food Safety Management Systems",
+      "fda_citation": "FDA Food Code 2022, Section 8-201.14"
+    }
+  }
+}

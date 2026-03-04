@@ -1,0 +1,187 @@
+{
+  "_meta": {
+    "source": "FDA Food Code 2022; USDA FSIS",
+    "last_reviewed": "2024",
+    "notes": "All temperatures in both Fahrenheit and Celsius. Review when FDA Food Code is updated."
+  },
+  "danger_zone": {
+    "description": "Temperature range where bacterial growth is rapid. Food should not remain in this range for more than 4 hours total (2 hours if already time-temperature abused).",
+    "low_f": 40,
+    "low_c": 4,
+    "high_f": 140,
+    "high_c": 60,
+    "citation": "FDA Food Code 2022, Section 3-501.16"
+  },
+  "cold_holding": {
+    "description": "Maximum temperature for cold food storage. Measure in the warmest part of the food.",
+    "max_f": 41,
+    "max_c": 5,
+    "citation": "FDA Food Code 2022, Section 3-501.16(B)",
+    "notes": "Some jurisdictions allow 45°F for certain products — use 41°F as the safe default."
+  },
+  "hot_holding": {
+    "description": "Minimum temperature for hot food storage. Measure in the coolest part of the food.",
+    "min_f": 135,
+    "min_c": 57,
+    "citation": "FDA Food Code 2022, Section 3-501.16(A)"
+  },
+  "cooling": {
+    "description": "Two-stage cooling process. Food must complete both stages.",
+    "stage_1": {
+      "from_f": 135,
+      "to_f": 70,
+      "from_c": 57,
+      "to_c": 21,
+      "max_hours": 2,
+      "citation": "FDA Food Code 2022, Section 3-501.14(A)(1)"
+    },
+    "stage_2": {
+      "from_f": 70,
+      "to_f": 41,
+      "from_c": 21,
+      "to_c": 5,
+      "max_hours": 4,
+      "total_hours_from_stage_1_start": 6,
+      "citation": "FDA Food Code 2022, Section 3-501.14(A)(2)"
+    }
+  },
+  "cook_temperatures": {
+    "description": "Minimum internal cook temperatures. Use a calibrated food thermometer in the thickest part, away from bone.",
+    "citation": "FDA Food Code 2022, Section 3-401.11; USDA FSIS",
+    "items": [
+      {
+        "food": "Poultry (chicken, turkey, duck) — whole or ground",
+        "min_temp_f": 165,
+        "min_temp_c": 74,
+        "hold_time_seconds": 0,
+        "notes": "Instantaneous — no hold time required at 165°F",
+        "citation": "FDA Food Code 2022, Section 3-401.11(A)(1)"
+      },
+      {
+        "food": "Stuffed fish, meat, poultry; stuffing containing fish, meat, or poultry",
+        "min_temp_f": 165,
+        "min_temp_c": 74,
+        "hold_time_seconds": 0,
+        "citation": "FDA Food Code 2022, Section 3-401.11(A)(1)"
+      },
+      {
+        "food": "Ground meat (beef, pork, other than poultry)",
+        "min_temp_f": 155,
+        "min_temp_c": 68,
+        "hold_time_seconds": 17,
+        "notes": "15 seconds at 158°F is equivalent",
+        "citation": "FDA Food Code 2022, Section 3-401.11(A)(2)"
+      },
+      {
+        "food": "Injected or tenderized meats",
+        "min_temp_f": 155,
+        "min_temp_c": 68,
+        "hold_time_seconds": 17,
+        "citation": "FDA Food Code 2022, Section 3-401.11(A)(2)"
+      },
+      {
+        "food": "Pork, beef, veal, lamb — whole muscle (steaks, chops, roasts)",
+        "min_temp_f": 145,
+        "min_temp_c": 63,
+        "hold_time_seconds": 15,
+        "citation": "FDA Food Code 2022, Section 3-401.11(A)(3)"
+      },
+      {
+        "food": "Fish and shellfish",
+        "min_temp_f": 145,
+        "min_temp_c": 63,
+        "hold_time_seconds": 15,
+        "citation": "FDA Food Code 2022, Section 3-401.11(A)(3)"
+      },
+      {
+        "food": "Eggs for immediate service",
+        "min_temp_f": 145,
+        "min_temp_c": 63,
+        "hold_time_seconds": 15,
+        "citation": "FDA Food Code 2022, Section 3-401.11(A)(3)"
+      },
+      {
+        "food": "Eggs for pooling or hot holding (not immediate service)",
+        "min_temp_f": 155,
+        "min_temp_c": 68,
+        "hold_time_seconds": 17,
+        "citation": "FDA Food Code 2022, Section 3-401.11(A)(2)"
+      },
+      {
+        "food": "Roasts (beef, corned beef, lamb, pork)",
+        "min_temp_f": 145,
+        "min_temp_c": 63,
+        "hold_time_seconds": 0,
+        "notes": "4 minutes at 145°F or 3 minutes at 150°F; see full time-temperature table in Food Code",
+        "citation": "FDA Food Code 2022, Section 3-401.11(B)"
+      },
+      {
+        "food": "Plant-based foods (vegetables, beans, grains)",
+        "min_temp_f": 135,
+        "min_temp_c": 57,
+        "hold_time_seconds": 0,
+        "notes": "Cook for hot holding; no pathogen kill-step required for most produce",
+        "citation": "FDA Food Code 2022, Section 3-401.13"
+      }
+    ]
+  },
+  "receiving_temperatures": {
+    "description": "Acceptable temperatures when receiving deliveries. Reject product outside these ranges.",
+    "items": [
+      {
+        "food": "Cold TCS (time/temperature control for safety) foods",
+        "max_temp_f": 41,
+        "max_temp_c": 5,
+        "notes": "Reject if above 41°F unless exempted",
+        "citation": "FDA Food Code 2022, Section 3-202.11"
+      },
+      {
+        "food": "Frozen foods",
+        "condition": "Frozen solid",
+        "notes": "Reject if thawed or partially thawed",
+        "citation": "FDA Food Code 2022, Section 3-202.11"
+      },
+      {
+        "food": "Live shellfish (oysters, clams, mussels, scallops)",
+        "max_temp_f": 45,
+        "max_temp_c": 7,
+        "notes": "Must have shellstock identification tag",
+        "citation": "FDA Food Code 2022, Section 3-202.11(A)(2)"
+      },
+      {
+        "food": "Shucked shellfish",
+        "max_temp_f": 45,
+        "max_temp_c": 7,
+        "citation": "FDA Food Code 2022, Section 3-202.11(A)(2)"
+      },
+      {
+        "food": "Shell eggs",
+        "max_temp_f": 45,
+        "max_temp_c": 7,
+        "citation": "FDA Food Code 2022, Section 3-202.11(A)(3)"
+      },
+      {
+        "food": "Hot TCS foods (e.g., rotisserie chicken)",
+        "min_temp_f": 135,
+        "min_temp_c": 57,
+        "citation": "FDA Food Code 2022, Section 3-202.11"
+      }
+    ]
+  },
+  "time_temperature_abuse_thresholds": {
+    "description": "Thresholds used by the game engine when calculating alert triggers and illness loads.",
+    "cumulative_time_limit_hours": 4,
+    "notes": "Total time in the danger zone (40°F–140°F) before food is considered unsafe. Time is cumulative across all handling steps.",
+    "citation": "FDA Food Code 2022, Section 3-501.19"
+  },
+  "glossary": {
+    "TCS": "Time/Temperature Control for Safety — foods that require temperature control to limit pathogen growth (formerly PHF, Potentially Hazardous Food)",
+    "HACCP": "Hazard Analysis Critical Control Points — systematic approach to identifying and controlling food safety hazards",
+    "danger_zone": "Temperature range between 40°F and 140°F (4°C and 60°C) where bacteria multiply rapidly",
+    "hot_hold": "Keeping cooked food at or above 135°F to prevent bacterial growth",
+    "cold_hold": "Keeping cold food at or below 41°F to prevent bacterial growth",
+    "FIFO": "First In, First Out — stock rotation practice where older product is used before newer product",
+    "cross_contamination": "Transfer of harmful substances (bacteria, allergens) from one food or surface to another",
+    "receiving_inspection": "Process of checking incoming deliveries for temperature, condition, and documentation before accepting them"
+  }
+}

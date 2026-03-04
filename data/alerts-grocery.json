@@ -1,0 +1,710 @@
+{
+  "_meta": {
+    "environment": "grocery_store",
+    "version": "1.0",
+    "shift_target_alerts": 14,
+    "notes": "Alert scenarios for Level 1 (Grocery Store). Wrong-action options are sourced from ServSafe case studies and FDA inspection report patterns — not invented. Educational tags link to debrief content. Cascade trees define child alerts spawned when parent is unresolved.",
+    "sources": [
+      "FDA Food Code 2022",
+      "ServSafe Manager 7th Edition",
+      "FDA Retail Food Safety Initiative inspection trend reports"
+    ]
+  },
+  "alerts": [
+    {
+      "alert_id": "walk_in_cooler_temp_high",
+      "alert_type": "temperature",
+      "severity": "medium",
+      "title": "Walk-In Cooler Alarm",
+      "description": "The walk-in cooler alarm is sounding. Display reads 47°F.",
+      "time_to_consequence_seconds": 600,
+      "time_visible_to_player": true,
+      "consequence_type": "delayed_illness",
+      "illness_load": 0,
+      "notes_illness": "No direct illness — illness comes from cascade children if unresolved",
+      "spawn_time_range": { "min_minutes": 2, "max_minutes": 5 },
+      "persona_visibility": ["maya", "darnell", "carmen"],
+      "resolution_options": [
+        {
+          "option_id": "walkin_best",
+          "label": "Check thermometer, log temperature, move product to backup cooler, call maintenance",
+          "quality": "best",
+          "outcome": "Alert resolved. No cascade. Maintenance ticket logged.",
+          "illness_delta": 0,
+          "educational_note": "Correct procedure: verify with calibrated thermometer, protect product, document, escalate.",
+          "cascade_triggers": []
+        },
+        {
+          "option_id": "walkin_acceptable",
+          "label": "Move the most critical product to backup cooler, note for manager",
+          "quality": "acceptable",
+          "outcome": "High-risk product protected. Some product remains at risk. Cascade delayed but not eliminated.",
+          "illness_delta": 0,
+          "cascade_triggers": ["walk_in_product_temp_excursion_partial"]
+        },
+        {
+          "option_id": "walkin_deferred",
+          "label": "Note the alarm and plan to check it after current task",
+          "quality": "deferred",
+          "outcome": "Temperature continues to rise. Cascade triggers after delay.",
+          "illness_delta": 0,
+          "cascade_triggers": ["walk_in_product_temp_excursion_full"],
+          "deferred_consequence_delay_seconds": 300
+        },
+        {
+          "option_id": "walkin_wrong",
+          "label": "Reset the alarm — it's probably a sensor glitch",
+          "quality": "wrong",
+          "outcome": "Alarm silenced but underlying temperature excursion continues unmonitored. Cascade triggers.",
+          "illness_delta": 0,
+          "cascade_triggers": ["walk_in_product_temp_excursion_full"],
+          "source": "Common behavior in FDA inspection reports: alarm fatigue leading to alarm reset without verification"
+        }
+      ],
+      "educational_tag": "cold_holding_temperature",
+      "cascade_triggers_if_unresolved": ["walk_in_product_temp_excursion_full"],
+      "debrief_content": {
+        "learning_point": "Cold holding temperatures must be maintained at 41°F or below. When a cooler alarm sounds, verify with a calibrated thermometer — don't assume sensor error.",
+        "citation": "FDA Food Code 2022, Section 3-501.16(B)",
+        "servsafe_domain": "flow_of_food"
+      }
+    },
+    {
+      "alert_id": "walk_in_product_temp_excursion_full",
+      "alert_type": "temperature",
+      "severity": "critical",
+      "title": "Walk-In Product Temperature Excursion",
+      "description": "Temperature log shows cooler has been above 41°F for 2+ hours. Multiple TCS products affected.",
+      "time_to_consequence_seconds": 180,
+      "time_visible_to_player": true,
+      "consequence_type": "immediate_illness",
+      "illness_load": 12,
+      "spawn_time_range": null,
+      "notes": "This alert is spawned as a cascade — not in the base schedule",
+      "persona_visibility": ["maya", "darnell", "carmen"],
+      "is_cascade_child": true,
+      "parent_alert_id": "walk_in_cooler_temp_high",
+      "resolution_options": [
+        {
+          "option_id": "excursion_best",
+          "label": "Discard all TCS product that has been above 41°F for 4+ cumulative hours; document and notify manager",
+          "quality": "best",
+          "outcome": "Product discarded. Illness prevented.",
+          "illness_delta": 0,
+          "cascade_triggers": []
+        },
+        {
+          "option_id": "excursion_acceptable",
+          "label": "Quarantine affected product pending temperature check; remove from sale floor",
+          "quality": "acceptable",
+          "outcome": "Product temporarily removed. Needs follow-through — if not discarded, illness load deferred.",
+          "illness_delta": 0,
+          "cascade_triggers": ["quarantine_not_followed_through"]
+        },
+        {
+          "option_id": "excursion_deferred",
+          "label": "Log the issue and wait for manager to decide",
+          "quality": "deferred",
+          "outcome": "Product sold during delay. Partial illness load.",
+          "illness_delta": 6,
+          "cascade_triggers": []
+        },
+        {
+          "option_id": "excursion_wrong",
+          "label": "Move product to a working cooler — it looks fine",
+          "quality": "wrong",
+          "outcome": "Contaminated product preserved and eventually sold. Full illness load.",
+          "illness_delta": 12,
+          "source": "FDA inspection reports: product visual inspection substituted for temperature verification is a recurring violation",
+          "cascade_triggers": []
+        }
+      ],
+      "educational_tag": "time_temperature_abuse",
+      "debrief_content": {
+        "learning_point": "Food that has been in the temperature danger zone for a cumulative 4 hours must be discarded. You cannot judge food safety by appearance or smell — bacterial contamination is invisible.",
+        "citation": "FDA Food Code 2022, Section 3-501.19; Section 3-501.16(B)",
+        "servsafe_domain": "flow_of_food"
+      }
+    },
+    {
+      "alert_id": "walk_in_product_temp_excursion_partial",
+      "alert_type": "temperature",
+      "severity": "medium",
+      "title": "Remaining Walk-In Product at Risk",
+      "description": "Product left in the walk-in cooler after partial transfer is now at 46°F for 90 minutes.",
+      "time_to_consequence_seconds": 300,
+      "time_visible_to_player": true,
+      "consequence_type": "delayed_illness",
+      "illness_load": 5,
+      "is_cascade_child": true,
+      "parent_alert_id": "walk_in_cooler_temp_high",
+      "persona_visibility": ["maya", "carmen"],
+      "resolution_options": [
+        {
+          "option_id": "partial_best",
+          "label": "Discard remaining TCS product; document in temperature log",
+          "quality": "best",
+          "outcome": "Illness prevented.",
+          "illness_delta": 0,
+          "cascade_triggers": []
+        },
+        {
+          "option_id": "partial_wrong",
+          "label": "Move to backup cooler — it's been less than 2 hours",
+          "quality": "wrong",
+          "outcome": "Cumulative time in danger zone is not tracked. Product reaches 4-hour limit unnoticed.",
+          "illness_delta": 5,
+          "cascade_triggers": []
+        }
+      ],
+      "educational_tag": "time_temperature_abuse",
+      "debrief_content": {
+        "learning_point": "Temperature abuse time is cumulative across all handling steps — not just from the most recent event.",
+        "citation": "FDA Food Code 2022, Section 3-501.19",
+        "servsafe_domain": "flow_of_food"
+      }
+    },
+    {
+      "alert_id": "deli_case_temp_excursion",
+      "alert_type": "temperature",
+      "severity": "medium",
+      "title": "Deli Case Running Warm",
+      "description": "Deli display case thermometer reads 45°F. Required: 41°F or below.",
+      "time_to_consequence_seconds": 480,
+      "time_visible_to_player": true,
+      "consequence_type": "delayed_illness",
+      "illness_load": 0,
+      "spawn_time_range": { "min_minutes": 6, "max_minutes": 10 },
+      "persona_visibility": ["maya", "carmen"],
+      "resolution_options": [
+        {
+          "option_id": "deli_case_best",
+          "label": "Remove TCS items, adjust or service case, verify with probe thermometer, log",
+          "quality": "best",
+          "outcome": "Case corrected. Product safe.",
+          "illness_delta": 0,
+          "cascade_triggers": []
+        },
+        {
+          "option_id": "deli_case_acceptable",
+          "label": "Move high-risk product to backup storage, note for maintenance",
+          "quality": "acceptable",
+          "outcome": "High-risk product protected. Case continues to run warm.",
+          "illness_delta": 0,
+          "cascade_triggers": []
+        },
+        {
+          "option_id": "deli_case_deferred",
+          "label": "Place a 'do not restock' note and come back after lunch rush",
+          "quality": "deferred",
+          "outcome": "Existing product continues warming. Cascade triggers.",
+          "illness_delta": 0,
+          "cascade_triggers": ["deli_product_time_temperature_abuse"]
+        },
+        {
+          "option_id": "deli_case_wrong",
+          "label": "Add ice around the product to cool it down",
+          "quality": "wrong",
+          "outcome": "Ice does not maintain consistent temperature. Cross-contamination risk from meltwater. Partial illness load.",
+          "illness_delta": 4,
+          "source": "ServSafe Manager 7th Edition: improper cooling methods for display case product",
+          "cascade_triggers": []
+        }
+      ],
+      "educational_tag": "cold_holding_temperature",
+      "cascade_triggers_if_unresolved": ["deli_product_time_temperature_abuse"],
+      "debrief_content": {
+        "learning_point": "Deli display cases must maintain TCS food at 41°F or below. Adding ice is not an approved method — it creates inconsistent temperatures and meltwater contamination risk.",
+        "citation": "FDA Food Code 2022, Section 3-501.16(B)",
+        "servsafe_domain": "flow_of_food"
+      }
+    },
+    {
+      "alert_id": "deli_product_time_temperature_abuse",
+      "alert_type": "temperature",
+      "severity": "critical",
+      "title": "Deli Product Time-Temperature Abuse",
+      "description": "Deli TCS product has been above 41°F for 3 hours. Product includes sliced turkey, ham, and potato salad.",
+      "time_to_consequence_seconds": 120,
+      "time_visible_to_player": true,
+      "consequence_type": "immediate_illness",
+      "illness_load": 8,
+      "is_cascade_child": true,
+      "parent_alert_id": "deli_case_temp_excursion",
+      "persona_visibility": ["maya", "carmen"],
+      "resolution_options": [
+        {
+          "option_id": "deli_abuse_best",
+          "label": "Discard all affected product; document; notify manager",
+          "quality": "best",
+          "outcome": "Illness prevented. Cost absorbed.",
+          "illness_delta": 0,
+          "cascade_triggers": []
+        },
+        {
+          "option_id": "deli_abuse_wrong",
+          "label": "Mark product down and move it to the quick-sale section",
+          "quality": "wrong",
+          "outcome": "Unsafe product sold to customers. Full illness load.",
+          "illness_delta": 8,
+          "source": "Real-world pattern: time-temperature abused product moved to discount section instead of discarded"
+        }
+      ],
+      "educational_tag": "time_temperature_abuse",
+      "debrief_content": {
+        "learning_point": "Discounting time-temperature abused food does not make it safe. Once food has been in the danger zone for 4 cumulative hours, it must be discarded — not sold.",
+        "citation": "FDA Food Code 2022, Section 3-501.19",
+        "servsafe_domain": "flow_of_food"
+      }
+    },
+    {
+      "alert_id": "receiving_dock_temp_noncompliant",
+      "alert_type": "receiving",
+      "severity": "medium",
+      "title": "Delivery Driver Requesting Signature — Product Warm",
+      "description": "Dairy delivery arrived. Driver is waiting. Ground beef packages read 48°F on your probe thermometer.",
+      "time_to_consequence_seconds": 300,
+      "time_visible_to_player": false,
+      "notes": "Time not shown — player doesn't know how long driver has been waiting",
+      "consequence_type": "delayed_illness",
+      "illness_load": 0,
+      "spawn_time_range": { "min_minutes": 3, "max_minutes": 7 },
+      "persona_visibility": ["maya", "darnell", "carmen"],
+      "resolution_options": [
+        {
+          "option_id": "receiving_best",
+          "label": "Reject the ground beef delivery; document rejection; accept rest of shipment if temperatures check out",
+          "quality": "best",
+          "outcome": "Noncompliant product rejected at the door. No illness.",
+          "illness_delta": 0,
+          "cascade_triggers": []
+        },
+        {
+          "option_id": "receiving_acceptable",
+          "label": "Accept delivery conditionally, quarantine ground beef, notify manager immediately",
+          "quality": "acceptable",
+          "outcome": "Product quarantined. Illness prevented if manager follows through.",
+          "illness_delta": 0,
+          "cascade_triggers": ["quarantine_not_followed_through"]
+        },
+        {
+          "option_id": "receiving_deferred",
+          "label": "Sign for it and flag for manager to check later",
+          "quality": "deferred",
+          "outcome": "Product accepted and stored. Time-temperature abuse may already be at 2+ hours.",
+          "illness_delta": 0,
+          "cascade_triggers": ["receiving_product_sold"]
+        },
+        {
+          "option_id": "receiving_wrong",
+          "label": "Accept the delivery — it'll cool down once it's in the cooler",
+          "quality": "wrong",
+          "outcome": "Noncompliant product accepted and stocked. Illness load from eventual sale.",
+          "illness_delta": 7,
+          "source": "FDA Food Code inspection reports: most common receiving violation is failure to temperature-check or reject noncompliant product",
+          "cascade_triggers": []
+        }
+      ],
+      "educational_tag": "receiving_inspection",
+      "cascade_triggers_if_unresolved": ["receiving_product_sold"],
+      "debrief_content": {
+        "learning_point": "Cold TCS foods must arrive at 41°F or below. Ground beef arriving at 48°F has likely been in the danger zone during transport. The correct action is rejection — the product cannot be cooled back to safety.",
+        "citation": "FDA Food Code 2022, Section 3-202.11",
+        "servsafe_domain": "purchasing_receiving_storing"
+      }
+    },
+    {
+      "alert_id": "receiving_product_sold",
+      "alert_type": "temperature",
+      "severity": "critical",
+      "title": "Out-of-Temperature Product Reached Sales Floor",
+      "description": "The warm ground beef accepted at receiving is now in the meat case. A customer is in the aisle.",
+      "time_to_consequence_seconds": 90,
+      "time_visible_to_player": true,
+      "consequence_type": "immediate_illness",
+      "illness_load": 7,
+      "is_cascade_child": true,
+      "parent_alert_id": "receiving_dock_temp_noncompliant",
+      "persona_visibility": ["maya", "darnell", "carmen"],
+      "resolution_options": [
+        {
+          "option_id": "sold_best",
+          "label": "Pull product immediately, document, initiate manager notification",
+          "quality": "best",
+          "outcome": "Product removed before sale. Illness prevented.",
+          "illness_delta": 0,
+          "cascade_triggers": []
+        },
+        {
+          "option_id": "sold_deferred",
+          "label": "Finish current task and then check on it",
+          "quality": "deferred",
+          "outcome": "Product sells during delay.",
+          "illness_delta": 7,
+          "cascade_triggers": []
+        }
+      ],
+      "educational_tag": "receiving_inspection",
+      "debrief_content": {
+        "learning_point": "Once out-of-temperature product has reached the sales floor, speed of removal is critical. Every minute of delay increases the probability of a customer purchase.",
+        "citation": "FDA Food Code 2022, Section 3-202.11",
+        "servsafe_domain": "purchasing_receiving_storing"
+      }
+    },
+    {
+      "alert_id": "slicer_cleaning_missed",
+      "alert_type": "contamination",
+      "severity": "medium",
+      "title": "Deli Slicer Not Cleaned in 4 Hours",
+      "description": "Time log shows the deli slicer hasn't been cleaned and sanitized since this morning. It's been 4+ hours.",
+      "time_to_consequence_seconds": 0,
+      "notes": "No time pressure — but the damage has accumulated. Resolution determines illness load from future slices.",
+      "consequence_type": "delayed_illness",
+      "illness_load": 0,
+      "spawn_time_range": { "min_minutes": 7, "max_minutes": 11 },
+      "persona_visibility": ["maya", "carmen"],
+      "resolution_options": [
+        {
+          "option_id": "slicer_best",
+          "label": "Take slicer out of service, clean and sanitize fully per procedure, log",
+          "quality": "best",
+          "outcome": "Slicer sanitized. No further cross-contamination.",
+          "illness_delta": 0,
+          "cascade_triggers": []
+        },
+        {
+          "option_id": "slicer_acceptable",
+          "label": "Wipe down visible surfaces, plan full sanitize at end of rush",
+          "quality": "acceptable",
+          "outcome": "Surface contamination reduced but not eliminated. Partial cascade.",
+          "illness_delta": 0,
+          "cascade_triggers": ["allergen_cross_contact_deli"]
+        },
+        {
+          "option_id": "slicer_wrong",
+          "label": "Rinse it with hot water and keep going",
+          "quality": "wrong",
+          "outcome": "Rinsing is not sanitizing. Listeria and allergen residue remain. Illness load triggered.",
+          "illness_delta": 9,
+          "source": "ServSafe Manager 7th Edition: rinsing not equivalent to sanitizing; Listeria monocytogenes can survive on slicers for extended periods",
+          "cascade_triggers": []
+        }
+      ],
+      "educational_tag": "cleaning_sanitizing_equipment",
+      "cascade_triggers_if_unresolved": ["allergen_cross_contact_deli"],
+      "debrief_content": {
+        "learning_point": "Food contact surfaces must be cleaned and sanitized at least every 4 hours when in continuous use. Rinsing does not sanitize — it requires a separate sanitizing step.",
+        "citation": "FDA Food Code 2022, Section 4-602.11",
+        "servsafe_domain": "cleaning_and_sanitizing"
+      }
+    },
+    {
+      "alert_id": "allergen_cross_contact_deli",
+      "alert_type": "contamination",
+      "severity": "critical",
+      "title": "Allergen Cross-Contact Risk",
+      "description": "A customer order placed wheat-containing bread and turkey on the same slicer. Next customer has a nut allergy ticket — but slicer hasn't been cleaned.",
+      "time_to_consequence_seconds": 60,
+      "time_visible_to_player": true,
+      "consequence_type": "immediate_illness",
+      "illness_load": 2,
+      "notes": "Illness load is low but consequence type is severe — 2 people in anaphylaxis is a different risk category",
+      "is_cascade_child": true,
+      "parent_alert_id": "slicer_cleaning_missed",
+      "persona_visibility": ["maya", "carmen"],
+      "resolution_options": [
+        {
+          "option_id": "allergen_best",
+          "label": "Stop current order, clean and sanitize slicer, then fulfill order and note allergy on ticket",
+          "quality": "best",
+          "outcome": "Cross-contact prevented.",
+          "illness_delta": 0,
+          "cascade_triggers": []
+        },
+        {
+          "option_id": "allergen_wrong",
+          "label": "Wipe the blade and proceed — the customer hasn't mentioned an allergy to you personally",
+          "quality": "wrong",
+          "outcome": "Cross-contact with allergen. Customer hospitalized.",
+          "illness_delta": 2,
+          "source": "Real-world pattern: reliance on verbal allergy disclosure rather than order system flags"
+        }
+      ],
+      "educational_tag": "allergen_management",
+      "debrief_content": {
+        "learning_point": "Allergen cross-contact is not visible and cannot be corrected after the fact. Equipment must be cleaned and sanitized between orders when allergens are involved — regardless of how the allergy was communicated.",
+        "citation": "FDA Food Code 2022, Section 3-603.11; Food Allergen Labeling and Consumer Protection Act",
+        "servsafe_domain": "forms_of_contamination"
+      }
+    },
+    {
+      "alert_id": "stock_rotation_fifo_violation",
+      "alert_type": "documentation",
+      "severity": "low",
+      "title": "Dairy — New Stock in Front",
+      "description": "The milk cooler restock just put new cartons in front of older ones. Older product is now blocked.",
+      "time_to_consequence_seconds": 1800,
+      "notes": "Long time to consequence — low urgency during shift, but failure shows up in trend data",
+      "consequence_type": "delayed_illness",
+      "illness_load": 3,
+      "spawn_time_range": { "min_minutes": 4, "max_minutes": 9 },
+      "persona_visibility": ["darnell", "carmen"],
+      "resolution_options": [
+        {
+          "option_id": "fifo_best",
+          "label": "Rotate stock — move new product behind existing product",
+          "quality": "best",
+          "outcome": "Older product will sell first. Expiration violations prevented.",
+          "illness_delta": 0,
+          "cascade_triggers": []
+        },
+        {
+          "option_id": "fifo_deferred",
+          "label": "Note it for the next restock",
+          "quality": "deferred",
+          "outcome": "Old product will stay blocked. Expiration date violations likely.",
+          "illness_delta": 1,
+          "cascade_triggers": []
+        },
+        {
+          "option_id": "fifo_wrong",
+          "label": "Customers prefer fresh milk — this is fine",
+          "quality": "wrong",
+          "outcome": "Misunderstanding of FIFO purpose. Older product expires unsold, creating waste and eventual removal costs.",
+          "illness_delta": 3,
+          "source": "ServSafe Manager 7th Edition, Chapter 5: FIFO is about preventing expiration violations, not customer preference"
+        }
+      ],
+      "educational_tag": "fifo_stock_rotation",
+      "cascade_triggers_if_unresolved": [],
+      "debrief_content": {
+        "learning_point": "FIFO (First In, First Out) means new product goes behind existing product so older product sells first. This prevents expiration date violations that can result in food safety incidents.",
+        "citation": "FDA Food Code 2022, Section 3-101.11",
+        "servsafe_domain": "purchasing_receiving_storing"
+      }
+    },
+    {
+      "alert_id": "npc_worker_sick_on_floor",
+      "alert_type": "personnel",
+      "severity": "critical",
+      "title": "Worker Reports Feeling Ill",
+      "description": "A coworker tells you they've had diarrhea since last night. They came in because they 'didn't want to let the team down.'",
+      "time_to_consequence_seconds": 240,
+      "time_visible_to_player": false,
+      "consequence_type": "immediate_illness",
+      "illness_load": 14,
+      "spawn_time_range": { "min_minutes": 5, "max_minutes": 8 },
+      "persona_visibility": ["carmen"],
+      "notes": "Carmen-exclusive: supervisor has authority and responsibility to remove ill workers. Maya and Darnell cannot take this action.",
+      "resolution_options": [
+        {
+          "option_id": "sick_best",
+          "label": "Send the worker home immediately; notify manager; document the illness report",
+          "quality": "best",
+          "outcome": "No further contamination. Worker compensated per policy (out of scope for game, but noted in debrief).",
+          "illness_delta": 0,
+          "cascade_triggers": []
+        },
+        {
+          "option_id": "sick_acceptable",
+          "label": "Reassign worker to non-food-contact tasks (mopping, receiving) while notifying manager",
+          "quality": "acceptable",
+          "outcome": "Risk reduced but not eliminated. Norovirus shed on surfaces.",
+          "illness_delta": 4,
+          "cascade_triggers": []
+        },
+        {
+          "option_id": "sick_deferred",
+          "label": "Tell them to take a break and see how they feel",
+          "quality": "deferred",
+          "outcome": "Worker continues handling food. High illness load accumulates.",
+          "illness_delta": 10,
+          "cascade_triggers": []
+        },
+        {
+          "option_id": "sick_wrong",
+          "label": "Let them stay — you're short-staffed and they said they feel 'a little better'",
+          "quality": "wrong",
+          "outcome": "Ill worker continues handling food for remainder of shift. Maximum illness load.",
+          "illness_delta": 14,
+          "source": "CDC foodborne illness data: ill food workers are a leading cause of norovirus outbreaks in food service settings"
+        }
+      ],
+      "educational_tag": "personnel_hygiene_ill_worker",
+      "cascade_triggers_if_unresolved": [],
+      "debrief_content": {
+        "learning_point": "Employees with vomiting or diarrhea must be excluded from food handling. This is not optional — it is a regulatory requirement. Short-staffing does not override food safety law.",
+        "citation": "FDA Food Code 2022, Section 2-201.11; Section 2-201.13",
+        "servsafe_domain": "safe_food_handler"
+      }
+    },
+    {
+      "alert_id": "temp_log_not_completed_shift",
+      "alert_type": "documentation",
+      "severity": "low",
+      "title": "Morning Temperature Log Incomplete",
+      "description": "The morning walk-in temperature log has three blank entries. It should have been completed at 7 AM.",
+      "time_to_consequence_seconds": 0,
+      "notes": "No illness load from this alert alone — but it eliminates the paper trail needed to detect the walk-in cooler issue and creates regulatory exposure",
+      "consequence_type": "regulatory",
+      "illness_load": 0,
+      "spawn_time_range": { "min_minutes": 1, "max_minutes": 4 },
+      "persona_visibility": ["maya", "carmen"],
+      "resolution_options": [
+        {
+          "option_id": "log_best",
+          "label": "Take current temperatures now, complete log with accurate current readings and note the gap",
+          "quality": "best",
+          "outcome": "Log accurate. Regulatory exposure minimized.",
+          "illness_delta": 0,
+          "cascade_triggers": []
+        },
+        {
+          "option_id": "log_wrong",
+          "label": "Fill in 'normal' readings for the blank slots to complete the log",
+          "quality": "wrong",
+          "outcome": "Falsified temperature records. Regulatory violation. If there was a real excursion, it's now undetectable.",
+          "illness_delta": 0,
+          "notes": "Illness load is 0 but this triggers a special 'regulatory finding' in the debrief that increases end-of-shift score penalty",
+          "source": "FDA inspection reports: falsified temperature logs are a common critical finding and can result in permit suspension"
+        },
+        {
+          "option_id": "log_deferred",
+          "label": "Leave it for the manager to sort out at shift change",
+          "quality": "deferred",
+          "outcome": "Gap persists. If a health inspector visits, it's a documented violation.",
+          "illness_delta": 0,
+          "cascade_triggers": []
+        }
+      ],
+      "educational_tag": "haccp_documentation",
+      "cascade_triggers_if_unresolved": [],
+      "debrief_content": {
+        "learning_point": "Temperature logs must be completed accurately and on time. Falsifying records is a serious regulatory violation — far worse than a legitimate gap with a note explaining what happened.",
+        "citation": "FDA Food Code 2022, Section 8-201.14; HACCP recordkeeping requirements",
+        "servsafe_domain": "food_safety_management_systems"
+      }
+    },
+    {
+      "alert_id": "damaged_packaging_accepted",
+      "alert_type": "receiving",
+      "severity": "medium",
+      "title": "Punctured Packaging in Canned Goods Delivery",
+      "description": "A case of canned chicken broth has several cans with dents along the seam. Delivery driver says it's cosmetic.",
+      "time_to_consequence_seconds": 900,
+      "time_visible_to_player": false,
+      "consequence_type": "delayed_illness",
+      "illness_load": 0,
+      "spawn_time_range": { "min_minutes": 8, "max_minutes": 12 },
+      "persona_visibility": ["darnell", "carmen"],
+      "resolution_options": [
+        {
+          "option_id": "cans_best",
+          "label": "Reject cans with seam dents; accept cans with body dents only if seams are intact",
+          "quality": "best",
+          "outcome": "High-risk product rejected.",
+          "illness_delta": 0,
+          "cascade_triggers": []
+        },
+        {
+          "option_id": "cans_acceptable",
+          "label": "Quarantine all dented cans and contact the vendor",
+          "quality": "acceptable",
+          "outcome": "Cans held for inspection. No illness if vendor confirms.",
+          "illness_delta": 0,
+          "cascade_triggers": []
+        },
+        {
+          "option_id": "cans_wrong",
+          "label": "Accept the delivery — dented cans are always cosmetic",
+          "quality": "wrong",
+          "outcome": "Seam-dented cans accepted. Risk of Clostridium botulinum if seal is compromised.",
+          "illness_delta": 6,
+          "source": "FDA: seam or top dents on cans compromise the hermetic seal and create Clostridium botulinum risk"
+        }
+      ],
+      "educational_tag": "receiving_inspection",
+      "cascade_triggers_if_unresolved": [],
+      "debrief_content": {
+        "learning_point": "Not all dented cans are unsafe, but seam dents and deep dents compromise the hermetic seal that prevents Clostridium botulinum growth. Reject cans with dents at the seam — not just body dents.",
+        "citation": "FDA: Acidified Foods and Low-Acid Canned Foods regulations; FDA Food Code 2022, Section 3-202.15",
+        "servsafe_domain": "forms_of_contamination"
+      }
+    },
+    {
+      "alert_id": "walk_in_cooler_door_left_open",
+      "alert_type": "temperature",
+      "severity": "low",
+      "title": "Walk-In Cooler Door Ajar",
+      "description": "The walk-in cooler door has been propped open. Someone left a pallet jack blocking it.",
+      "time_to_consequence_seconds": 900,
+      "time_visible_to_player": true,
+      "consequence_type": "delayed_illness",
+      "illness_load": 0,
+      "spawn_time_range": { "min_minutes": 1, "max_minutes": 3 },
+      "persona_visibility": ["maya", "darnell", "carmen"],
+      "resolution_options": [
+        {
+          "option_id": "door_best",
+          "label": "Move the pallet jack; close the door",
+          "quality": "best",
+          "outcome": "Door closed. No temperature impact.",
+          "illness_delta": 0,
+          "cascade_triggers": []
+        },
+        {
+          "option_id": "door_deferred",
+          "label": "Finish current task first",
+          "quality": "deferred",
+          "outcome": "Temperature may begin rising. Possible cascade to walk_in_cooler_temp_high.",
+          "illness_delta": 0,
+          "cascade_triggers": ["walk_in_cooler_temp_high"]
+        }
+      ],
+      "educational_tag": "cold_holding_temperature",
+      "cascade_triggers_if_unresolved": ["walk_in_cooler_temp_high"],
+      "debrief_content": {
+        "learning_point": "Walk-in cooler doors should never be propped open. Even a brief opening can raise the internal temperature, especially in warm ambient conditions.",
+        "citation": "FDA Food Code 2022, Section 6-202.15",
+        "servsafe_domain": "safe_facilities"
+      }
+    },
+    {
+      "alert_id": "quarantine_not_followed_through",
+      "alert_type": "temperature",
+      "severity": "medium",
+      "title": "Quarantined Product Not Reviewed",
+      "description": "Product quarantined earlier in the shift is still sitting in the staging area. Shift is ending in 20 minutes.",
+      "time_to_consequence_seconds": 300,
+      "time_visible_to_player": true,
+      "consequence_type": "delayed_illness",
+      "illness_load": 5,
+      "is_cascade_child": true,
+      "notes": "This alert spawns when acceptable-quality actions (quarantine, defer) are not followed through. Represents the cost of partial solutions.",
+      "persona_visibility": ["maya", "darnell", "carmen"],
+      "resolution_options": [
+        {
+          "option_id": "quarantine_best",
+          "label": "Discard all quarantined product; document",
+          "quality": "best",
+          "outcome": "Illness prevented.",
+          "illness_delta": 0,
+          "cascade_triggers": []
+        },
+        {
+          "option_id": "quarantine_restock",
+          "label": "It's been sitting here long enough — restock it",
+          "quality": "wrong",
+          "outcome": "Time-temperature abused product returned to sale. Illness load.",
+          "illness_delta": 5
+        }
+      ],
+      "educational_tag": "time_temperature_abuse",
+      "debrief_content": {
+        "learning_point": "Quarantine is not a resolution — it's a temporary hold. Quarantined product must be evaluated and either approved or discarded before the shift ends.",
+        "citation": "FDA Food Code 2022, Section 3-501.19",
+        "servsafe_domain": "flow_of_food"
+      }
+    }
+  ]
+}
