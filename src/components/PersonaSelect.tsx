@@ -9,6 +9,18 @@
 import { useState } from "react";
 import type { PersonaMechanicalModifiers } from "../game/alertEngine";
 import { useOrientation } from "../hooks/useOrientation";
+import { useTheme } from "../hooks/useTheme";
+import { Button } from "./ui/button";
+import { Badge } from "./ui/badge";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+  SheetFooter,
+} from "./ui/sheet";
+import { cn } from "../lib/utils";
 
 export type { PersonaMechanicalModifiers };
 
@@ -75,7 +87,7 @@ const PERSONAS: Persona[] = [
     flavor_text:
       "Eight years in, Carmen has seen everything. She's also responsible for everything. The queue never gets shorter.",
     difficulty_profile:
-      "More alerts than anyone else — including her workers' mistakes. Can delegate, but workers aren't reliable.",
+      "More alerts than anyone else — including her workers' mistakes. Can force-reassign with 90% NPC reliability.",
     teaching_focus:
       "Food safety management systems, supervisor accountability, personnel hygiene",
     color: "#C85250",
@@ -100,6 +112,7 @@ interface Props {
 
 export default function PersonaSelect({ onSelect }: Props) {
   const { isLandscape } = useOrientation();
+  const { isDark, toggle: toggleTheme } = useTheme();
   const [selected, setSelected] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState<string | null>(null);
 
@@ -116,19 +129,36 @@ export default function PersonaSelect({ onSelect }: Props) {
   const selectedPersona = PERSONAS.find((p) => p.id === selected) ?? null;
 
   return (
-    <div style={{ ...s.screen, maxWidth: isLandscape ? 720 : 480 }}>
-      <header style={s.header}>
-        <h1 style={s.title}>SafeShift</h1>
-        <p style={s.subtitle}>Pick your persona</p>
-        <p style={s.hint}>This isn&rsquo;t cosmetic — your persona changes what you see and what you can do.</p>
+    <div
+      className={cn(
+        "min-h-screen bg-background text-foreground flex flex-col px-4 pt-6 pb-24 mx-auto box-border",
+        isLandscape ? "max-w-2xl" : "max-w-[480px]"
+      )}
+    >
+      <header className="mb-6 flex items-start justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-primary m-0 mb-1">SafeShift</h1>
+          <p className="text-xl font-semibold text-foreground m-0 mb-2">Pick your persona</p>
+          <p className="text-sm text-muted-foreground m-0">
+            This isn&rsquo;t cosmetic — your persona changes what you see and what you can do.
+          </p>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={toggleTheme}
+          aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+          className="shrink-0 mt-1 text-muted-foreground"
+        >
+          {isDark ? "☀" : "☾"}
+        </Button>
       </header>
 
       <div
-        style={{
-          ...s.cardList,
-          display: "grid",
-          gridTemplateColumns: isLandscape ? "1fr 1fr" : "1fr",
-        }}
+        className={cn(
+          "flex flex-col gap-3 flex-1",
+          isLandscape && "grid grid-cols-2"
+        )}
       >
         {PERSONAS.map((persona) => (
           <PersonaCard
@@ -141,19 +171,28 @@ export default function PersonaSelect({ onSelect }: Props) {
       </div>
 
       {selected && (
-        <div style={{ ...s.footer, maxWidth: isLandscape ? 720 : 480 }}>
-          <button
-            style={s.startButton}
+        <div
+          className={cn(
+            "fixed bottom-0 left-0 right-0 px-4 py-4 flex flex-col gap-2 items-stretch mx-auto box-border",
+            "bg-background/95 backdrop-blur",
+            "border-t border-border",
+            isLandscape ? "max-w-2xl" : "max-w-[480px]"
+          )}
+        >
+          <Button
+            size="lg"
+            className="w-full"
             onClick={() => onSelect(selectedPersona!)}
           >
             Start shift as {selectedPersona!.name}
-          </button>
-          <button
-            style={s.detailLink}
+          </Button>
+          <Button
+            variant="ghost"
+            className="w-full text-muted-foreground text-sm underline"
             onClick={() => setDetailOpen(selected)}
           >
             How does {selectedPersona!.name} play?
-          </button>
+          </Button>
         </div>
       )}
 
@@ -180,41 +219,52 @@ function PersonaCard({
 }) {
   return (
     <button
-      style={{
-        ...s.card,
-        borderColor: isSelected ? persona.color : "transparent",
-        boxShadow: isSelected ? `0 0 0 2px ${persona.color}` : "none",
-      }}
+      className={cn(
+        "flex items-start gap-4 text-left rounded-xl p-4 w-full cursor-pointer",
+        "bg-card text-card-foreground border-2 transition-all duration-150",
+        "relative overflow-hidden",
+        isSelected
+          ? "border-current shadow-[0_0_0_2px_currentColor]"
+          : "border-transparent hover:border-border"
+      )}
+      style={{ color: isSelected ? persona.color : undefined }}
       onClick={onClick}
       aria-pressed={isSelected}
     >
-      {/* Avatar placeholder */}
+      {/* Avatar */}
       <div
-        style={{
-          ...s.avatar,
-          backgroundColor: persona.color,
-        }}
+        className="w-13 h-13 rounded-xl shrink-0 flex items-center justify-center"
+        style={{ backgroundColor: persona.color, width: 52, height: 52 }}
         aria-hidden
       >
-        <span style={s.avatarInitial}>{persona.name[0]}</span>
+        <span className="text-2xl font-bold text-white">{persona.name[0]}</span>
       </div>
 
-      <div style={s.cardBody}>
-        <div style={s.cardTop}>
-          <span style={s.personaName}>{persona.name}</span>
-          <span style={{ ...s.traitBadge, backgroundColor: persona.color + "33", color: persona.color }}>
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2 mb-0.5 flex-wrap">
+          <span className="text-lg font-bold text-foreground">{persona.name}</span>
+          <Badge
+            variant="outline"
+            className="text-[0.65rem] uppercase tracking-wider border-current"
+            style={{ color: persona.color, borderColor: persona.color + "55" }}
+          >
             {persona.trait}
-          </span>
+          </Badge>
         </div>
-        <div style={s.roleRow}>
-          <span style={s.role}>{persona.role}</span>
-          <span style={s.experience}>{experienceLabel(persona.experience_years)}</span>
+        <div className="flex gap-2 items-baseline mb-1.5">
+          <span className="text-sm text-muted-foreground">{persona.role}</span>
+          <span className="text-xs text-muted-foreground/60">{experienceLabel(persona.experience_years)}</span>
         </div>
-        <p style={s.flavorText}>{persona.flavor_text}</p>
+        <p className="text-sm text-muted-foreground m-0 leading-relaxed">{persona.flavor_text}</p>
       </div>
 
+      {/* Selection indicator bar */}
       {isSelected && (
-        <div style={{ ...s.selectedIndicator, backgroundColor: persona.color }} aria-hidden />
+        <div
+          className="absolute left-0 top-0 bottom-0 w-1 rounded-l-xl"
+          style={{ backgroundColor: persona.color }}
+          aria-hidden
+        />
       )}
     </button>
   );
@@ -230,249 +280,47 @@ function DetailSheet({
   onClose: () => void;
 }) {
   return (
-    <div style={s.sheetOverlay} onClick={onClose}>
-      <div style={s.sheet} onClick={(e) => e.stopPropagation()}>
-        <div style={{ ...s.sheetAccent, backgroundColor: persona.color }} />
-        <h2 style={s.sheetName}>{persona.name}</h2>
-        <p style={s.sheetRole}>
-          {persona.role} &mdash; {experienceLabel(persona.experience_years)} experience
-        </p>
+    <Sheet open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <SheetContent showClose={false}>
+        <div className="h-1 rounded-t-2xl" style={{ backgroundColor: persona.color }} />
 
-        <section style={s.sheetSection}>
-          <h3 style={s.sheetSectionTitle}>How this persona plays</h3>
-          <p style={s.sheetText}>{persona.difficulty_profile}</p>
-        </section>
+        <SheetHeader>
+          <div className="flex items-start justify-between">
+            <div>
+              <SheetTitle className="text-xl">{persona.name}</SheetTitle>
+              <SheetDescription>
+                {persona.role} &mdash; {experienceLabel(persona.experience_years)} experience
+              </SheetDescription>
+            </div>
+          </div>
+        </SheetHeader>
 
-        <section style={s.sheetSection}>
-          <h3 style={s.sheetSectionTitle}>What you&rsquo;ll learn</h3>
-          <p style={s.sheetText}>{persona.teaching_focus}</p>
-        </section>
+        <div className="px-5 py-2 flex flex-col gap-4">
+          <section>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+              How this persona plays
+            </h3>
+            <p className="text-sm text-foreground leading-relaxed">{persona.difficulty_profile}</p>
+          </section>
+          <section>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+              What you&rsquo;ll learn
+            </h3>
+            <p className="text-sm text-foreground leading-relaxed">{persona.teaching_focus}</p>
+          </section>
+        </div>
 
-        <button style={{ ...s.closeButton, color: persona.color }} onClick={onClose}>
-          Got it
-        </button>
-      </div>
-    </div>
+        <SheetFooter>
+          <Button
+            variant="ghost"
+            className="font-bold"
+            style={{ color: persona.color }}
+            onClick={onClose}
+          >
+            Got it
+          </Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }
-
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
-const s: Record<string, React.CSSProperties> = {
-  screen: {
-    minHeight: "100vh",
-    backgroundColor: "#111827",
-    color: "#e8e8e8",
-    fontFamily: "'Segoe UI', system-ui, sans-serif",
-    display: "flex",
-    flexDirection: "column",
-    padding: "1.5rem 1rem 6rem",
-    maxWidth: 480,
-    margin: "0 auto",
-    boxSizing: "border-box",
-  },
-  header: {
-    marginBottom: "1.5rem",
-  },
-  title: {
-    fontSize: "1.75rem",
-    fontWeight: 700,
-    margin: "0 0 0.25rem",
-    color: "#6BA3BE",
-  },
-  subtitle: {
-    fontSize: "1.2rem",
-    fontWeight: 600,
-    margin: "0 0 0.5rem",
-    color: "#e8e8e8",
-  },
-  hint: {
-    fontSize: "0.85rem",
-    color: "#888",
-    margin: 0,
-  },
-  cardList: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "0.75rem",
-    flex: 1,
-  },
-  card: {
-    display: "flex",
-    alignItems: "flex-start",
-    gap: "1rem",
-    backgroundColor: "#1f2937",
-    border: "2px solid transparent",
-    borderRadius: 12,
-    padding: "1rem",
-    cursor: "pointer",
-    textAlign: "left",
-    position: "relative",
-    overflow: "hidden",
-    transition: "border-color 0.15s, box-shadow 0.15s",
-    color: "inherit",
-  },
-  avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 10,
-    flexShrink: 0,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarInitial: {
-    fontSize: "1.5rem",
-    fontWeight: 700,
-    color: "#fff",
-  },
-  cardBody: {
-    flex: 1,
-    minWidth: 0,
-  },
-  cardTop: {
-    display: "flex",
-    alignItems: "center",
-    gap: "0.5rem",
-    marginBottom: "0.2rem",
-    flexWrap: "wrap",
-  },
-  personaName: {
-    fontSize: "1.1rem",
-    fontWeight: 700,
-  },
-  traitBadge: {
-    fontSize: "0.7rem",
-    fontWeight: 600,
-    padding: "2px 8px",
-    borderRadius: 99,
-    textTransform: "uppercase",
-    letterSpacing: "0.05em",
-  },
-  roleRow: {
-    display: "flex",
-    gap: "0.5rem",
-    alignItems: "baseline",
-    marginBottom: "0.4rem",
-  },
-  role: {
-    fontSize: "0.85rem",
-    color: "#aaa",
-  },
-  experience: {
-    fontSize: "0.75rem",
-    color: "#666",
-  },
-  flavorText: {
-    fontSize: "0.85rem",
-    color: "#ccc",
-    margin: 0,
-    lineHeight: 1.5,
-  },
-  selectedIndicator: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    bottom: 0,
-    width: 4,
-    borderRadius: "12px 0 0 12px",
-  },
-  footer: {
-    position: "fixed",
-    bottom: 0,
-    left: 0,
-    right: 0,
-    padding: "1rem",
-    backgroundColor: "#111827ee",
-    backdropFilter: "blur(8px)",
-    display: "flex",
-    flexDirection: "column",
-    gap: "0.5rem",
-    alignItems: "stretch",
-    maxWidth: 480,
-    margin: "0 auto",
-    boxSizing: "border-box",
-  },
-  startButton: {
-    backgroundColor: "#6BA3BE",
-    color: "#111827",
-    border: "none",
-    borderRadius: 10,
-    padding: "0.9rem 1rem",
-    fontSize: "1rem",
-    fontWeight: 700,
-    cursor: "pointer",
-    width: "100%",
-  },
-  detailLink: {
-    backgroundColor: "transparent",
-    color: "#888",
-    border: "none",
-    padding: "0.4rem",
-    fontSize: "0.85rem",
-    cursor: "pointer",
-    textDecoration: "underline",
-    width: "100%",
-  },
-  sheetOverlay: {
-    position: "fixed",
-    inset: 0,
-    backgroundColor: "#000000bb",
-    display: "flex",
-    alignItems: "flex-end",
-    zIndex: 100,
-  },
-  sheet: {
-    backgroundColor: "#1f2937",
-    borderRadius: "16px 16px 0 0",
-    padding: "1.5rem 1.5rem 2.5rem",
-    width: "100%",
-    maxWidth: 480,
-    margin: "0 auto",
-    position: "relative",
-    overflow: "hidden",
-  },
-  sheetAccent: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 4,
-  },
-  sheetName: {
-    fontSize: "1.4rem",
-    fontWeight: 700,
-    margin: "0 0 0.25rem",
-  },
-  sheetRole: {
-    fontSize: "0.9rem",
-    color: "#aaa",
-    margin: "0 0 1.25rem",
-  },
-  sheetSection: {
-    marginBottom: "1.25rem",
-  },
-  sheetSectionTitle: {
-    fontSize: "0.75rem",
-    fontWeight: 700,
-    textTransform: "uppercase",
-    letterSpacing: "0.08em",
-    color: "#888",
-    margin: "0 0 0.4rem",
-  },
-  sheetText: {
-    fontSize: "0.9rem",
-    color: "#ccc",
-    margin: 0,
-    lineHeight: 1.6,
-  },
-  closeButton: {
-    backgroundColor: "transparent",
-    border: "none",
-    fontSize: "1rem",
-    fontWeight: 700,
-    cursor: "pointer",
-    padding: 0,
-    marginTop: "0.5rem",
-  },
-};

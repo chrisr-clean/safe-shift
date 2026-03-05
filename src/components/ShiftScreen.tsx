@@ -19,6 +19,7 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import { useTheme } from "../hooks/useTheme";
 import type { Persona } from "./PersonaSelect";
 import type { ShiftSettings } from "./ShiftConfig";
 import { useOrientation } from "../hooks/useOrientation";
@@ -65,6 +66,7 @@ type PendingAction = { type: "alert" | "task"; id: string };
 
 export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
   const { isLandscape } = useOrientation();
+  const { isDark, toggle: toggleTheme } = useTheme();
   const [elapsed, setElapsed]           = useState(0);
   const [activeAlerts, setActiveAlerts] = useState<ActiveAlert[]>([]);
   const [activeTasks, setActiveTasks]   = useState<ActiveTask[]>([]);
@@ -356,6 +358,14 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
           {formatShiftTime(remaining)}
         </span>
         <button
+          style={s.themeBtn}
+          onClick={toggleTheme}
+          aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+          title={isDark ? "Light mode" : "Dark mode"}
+        >
+          {isDark ? "☀" : "☾"}
+        </button>
+        <button
           style={s.pauseBtn}
           onClick={togglePause}
           aria-label={phase === "paused" ? "Resume shift" : "Pause shift"}
@@ -537,8 +547,8 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
 const s: Record<string, React.CSSProperties> = {
   screen: {
     minHeight: "100vh",
-    backgroundColor: "#111827",
-    color: "#e8e8e8",
+    backgroundColor: "hsl(var(--background))",
+    color: "hsl(var(--foreground))",
     fontFamily: "'Segoe UI', system-ui, sans-serif",
     display: "flex",
     flexDirection: "column",
@@ -547,8 +557,8 @@ const s: Record<string, React.CSSProperties> = {
   },
   screenLandscape: {
     height: "100dvh",
-    backgroundColor: "#111827",
-    color: "#e8e8e8",
+    backgroundColor: "hsl(var(--background))",
+    color: "hsl(var(--foreground))",
     fontFamily: "'Segoe UI', system-ui, sans-serif",
     display: "flex",
     flexDirection: "column",
@@ -564,7 +574,7 @@ const s: Record<string, React.CSSProperties> = {
     flex: "0 0 55%",
     display: "flex",
     flexDirection: "column",
-    borderRight: "1px solid #1f2937",
+    borderRight: "1px solid hsl(var(--border))",
     overflow: "hidden",
   },
   queueColumn: {
@@ -614,6 +624,14 @@ const s: Record<string, React.CSSProperties> = {
     fontVariantNumeric: "tabular-nums",
     letterSpacing: "-0.02em",
   },
+  themeBtn: {
+    background: "none",
+    border: "none",
+    color: "#666",
+    fontSize: "0.9rem",
+    cursor: "pointer",
+    padding: "0.25rem",
+  },
   pauseBtn: {
     background: "none",
     border: "none",
@@ -624,7 +642,7 @@ const s: Record<string, React.CSSProperties> = {
   },
   progressTrack: {
     height: 3,
-    backgroundColor: "#1f2937",
+    backgroundColor: "hsl(var(--card))",
     margin: "0 1rem",
     borderRadius: 99,
     overflow: "hidden",
@@ -685,7 +703,7 @@ const s: Record<string, React.CSSProperties> = {
   pauseOverlay: {
     position: "fixed",
     inset: 0,
-    backgroundColor: "#111827ee",
+    backgroundColor: "hsl(var(--background) / 0.93)",
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
@@ -697,11 +715,11 @@ const s: Record<string, React.CSSProperties> = {
     fontSize: "1.4rem",
     fontWeight: 700,
     margin: 0,
-    color: "#e8e8e8",
+    color: "hsl(var(--foreground))",
   },
   resumeBtn: {
-    backgroundColor: "#6BA3BE",
-    color: "#111827",
+    backgroundColor: "hsl(var(--primary))",
+    color: "hsl(var(--primary-foreground))",
     border: "none",
     borderRadius: 10,
     padding: "0.85rem 2rem",

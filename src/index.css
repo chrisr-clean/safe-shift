@@ -1,28 +1,117 @@
-*, *::before, *::after {
-  box-sizing: border-box;
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ─── SafeShift Design Tokens ───────────────────────────────────────────────
+ *
+ * Dark mode is default (food service / shift work environment).
+ * Light mode is available via .light class on <html> — intended for
+ * clinical platform pattern exploration and high-ambient-light settings.
+ *
+ * Color format: HSL channel values only (no hsl() wrapper).
+ * Tailwind reads these as: hsl(var(--token)).
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+@layer base {
+  :root {
+    /* Dark mode — SafeShift default */
+    --background:          220 26% 7%;    /* #111827 gray-900  */
+    --foreground:          213 17% 91%;   /* #e8e8e8           */
+
+    --card:                220 18% 16%;  /* #1f2937 gray-800  */
+    --card-foreground:     213 17% 91%;
+
+    --primary:             204 37% 57%;  /* #6BA3BE Maya blue */
+    --primary-foreground:  220 26% 7%;
+
+    --secondary:           220 14% 25%;  /* #374151 gray-700  */
+    --secondary-foreground: 213 17% 91%;
+
+    --muted:               220 14% 25%;
+    --muted-foreground:    220 9% 53%;   /* #888              */
+
+    --accent:              37 76% 57%;   /* #E8A838 amber     */
+    --accent-foreground:   220 26% 7%;
+
+    --destructive:         1 53% 55%;    /* #C85250 red       */
+    --destructive-foreground: 213 17% 91%;
+
+    --warning:             37 76% 57%;   /* same as accent     */
+    --warning-foreground:  220 26% 7%;
+
+    --success:             142 71% 45%;  /* #4ade80 green     */
+    --success-foreground:  220 26% 7%;
+
+    --border:              220 14% 25%;  /* #374151           */
+    --input:               220 14% 25%;
+    --ring:                204 37% 57%;
+
+    --radius: 0.625rem;
+  }
+
+  /* Light mode — opt-in via html.light class */
+  .light {
+    --background:          0 0% 98%;
+    --foreground:          220 26% 14%;
+
+    --card:                0 0% 100%;
+    --card-foreground:     220 26% 14%;
+
+    --primary:             204 37% 44%;  /* slightly darker for contrast */
+    --primary-foreground:  0 0% 100%;
+
+    --secondary:           220 14% 93%;
+    --secondary-foreground: 220 26% 14%;
+
+    --muted:               220 14% 93%;
+    --muted-foreground:    220 9% 46%;
+
+    --accent:              37 76% 48%;
+    --accent-foreground:   0 0% 100%;
+
+    --destructive:         1 53% 48%;
+    --destructive-foreground: 0 0% 100%;
+
+    --warning:             37 76% 48%;
+    --warning-foreground:  0 0% 100%;
+
+    --success:             142 71% 35%;
+    --success-foreground:  0 0% 100%;
+
+    --border:              220 14% 88%;
+    --input:               220 14% 88%;
+    --ring:                204 37% 44%;
+  }
 }
 
-body {
-  margin: 0;
-  background-color: #111827;
+@layer base {
+  * {
+    @apply border-border box-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+    margin: 0;
+  }
 }
 
-/* Alert severity pulse — critical alerts pulse to signal urgency */
+/* ─── Game-specific animations ──────────────────────────────────────────────
+ * These stay in CSS because they're referenced by className from game components.
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+/* Critical alert pulse — signals urgency in the queue */
 @keyframes pulse-critical {
   0%, 100% { opacity: 1; }
   50%       { opacity: 0.55; }
 }
-
 .alert-critical {
   animation: pulse-critical 1.4s ease-in-out infinite;
 }
 
-/* Zone alert indicator dot */
+/* Zone alert indicator dot on the store map */
 @keyframes zone-ping {
   0%   { transform: scale(1); opacity: 1; }
   100% { transform: scale(2.2); opacity: 0; }
 }
-
 .zone-ping {
   animation: zone-ping 1.2s ease-out infinite;
 }

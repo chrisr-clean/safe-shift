@@ -2,7 +2,7 @@
  * TaskSheet.tsx — SafeShift
  *
  * Bottom sheet for managing a job task. Three states:
- * - not started / interrupted: shows description + Start/Resume button
+ * - not started / interrupted: shows description + Start/Resume + delegation options
  * - in_progress: shows live progress + Interrupt button
  *
  * Tasks are interruptible — player can always stop and come back.
@@ -11,8 +11,16 @@
 
 import type { ActiveTask } from "../game/taskEngine";
 import { useOrientation } from "../hooks/useOrientation";
-
-const TASK_COLOR = "#4ade80";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+  SheetFooter,
+} from "./ui/sheet";
+import { Button } from "./ui/button";
+import { Badge } from "./ui/badge";
 
 interface Props {
   task: ActiveTask;
@@ -48,41 +56,38 @@ export default function TaskSheet({
   const pct = Math.round(progressFraction * 100);
 
   return (
-    <div style={s.overlay} onClick={onClose}>
-      <div
-        style={{
-          ...s.sheet,
-          maxWidth: isLandscape ? 640 : 480,
-          maxHeight: isLandscape ? "90vh" : "80vh",
-        }}
-        onClick={(e) => e.stopPropagation()}
+    <Sheet open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <SheetContent
+        showClose={false}
+        maxHeightClass={isLandscape ? "max-h-[90vh]" : "max-h-[80vh]"}
       >
         {/* Green accent bar */}
-        <div style={s.accent} />
+        <div className="h-1 -mx-0 rounded-t-2xl bg-success" />
 
-        {/* Header */}
-        <div style={s.header}>
-          <div>
-            <span style={s.typeLabel}>📋 job task</span>
-            <h2 style={s.title}>{definition.title}</h2>
+        <SheetHeader>
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex flex-col gap-1">
+              <Badge variant="success" className="w-fit text-[0.6rem] tracking-wider uppercase">
+                job task
+              </Badge>
+              <SheetTitle>{definition.title}</SheetTitle>
+            </div>
+            <Button variant="ghost" size="icon" onClick={onClose} aria-label="Close" className="shrink-0 -mt-1 -mr-2">
+              ✕
+            </Button>
           </div>
-          <button style={s.closeBtn} onClick={onClose} aria-label="Close">✕</button>
-        </div>
+          <SheetDescription>{definition.description}</SheetDescription>
+        </SheetHeader>
 
-        {/* Description */}
-        <p style={s.description}>{definition.description}</p>
-
-        {/* Progress */}
-        <div style={s.progressSection}>
-          <div style={s.progressTrack}>
+        {/* Progress bar */}
+        <div className="px-5 py-3 flex flex-col gap-1.5">
+          <div className="h-2 rounded-full bg-secondary overflow-hidden">
             <div
-              style={{
-                ...s.progressFill,
-                width: `${pct}%`,
-              }}
+              className="h-full rounded-full bg-success transition-[width] duration-500 linear"
+              style={{ width: `${pct}%` }}
             />
           </div>
-          <span style={s.progressLabel}>
+          <span className="text-xs text-muted-foreground">
             {isWorking
               ? `Working… ${pct}%`
               : hasProgress
@@ -91,224 +96,65 @@ export default function TaskSheet({
           </span>
         </div>
 
-        {/* Actions */}
-        {isWorking ? (
-          <div style={s.actions}>
-            <button
-              style={s.interruptBtn}
-              onClick={() => { onInterrupt(definition.task_id); onClose(); }}
-            >
-              Stop — I need to deal with something else
-            </button>
-            <button style={s.dismissBtn} onClick={onClose}>
-              Keep working (close this)
-            </button>
-          </div>
-        ) : (
-          <div style={s.actions}>
-            <button
-              style={s.startBtn}
-              onClick={() => { onStart(definition.task_id); onClose(); }}
-            >
-              {hasProgress ? "Resume working" : "Start working"}
-            </button>
-            {!hasProgress && canDelegate && (
-              <>
-                <button
-                  style={s.shareBtn}
-                  onClick={() => { onShare(definition.task_id); onClose(); }}
-                >
-                  Get help (takes half the time)
-                </button>
-                <button
-                  style={s.delegateBtn}
-                  onClick={() => { onDelegate(definition.task_id); onClose(); }}
-                >
-                  Delegate to staff
-                </button>
-                {canForceReassign && (
-                  <button
-                    style={s.forceBtn}
-                    onClick={() => { onForceReassign(definition.task_id); onClose(); }}
+        <SheetFooter className="flex-col gap-2">
+          {isWorking ? (
+            <>
+              <Button
+                variant="secondary"
+                className="w-full"
+                onClick={() => { onInterrupt(definition.task_id); onClose(); }}
+              >
+                Stop — I need to deal with something else
+              </Button>
+              <Button variant="ghost" className="w-full text-muted-foreground" onClick={onClose}>
+                Keep working (close this)
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                variant="success"
+                className="w-full"
+                onClick={() => { onStart(definition.task_id); onClose(); }}
+              >
+                {hasProgress ? "Resume working" : "Start working"}
+              </Button>
+
+              {!hasProgress && canDelegate && (
+                <>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start text-primary"
+                    onClick={() => { onShare(definition.task_id); onClose(); }}
                   >
-                    Force-reassign
-                  </button>
-                )}
-              </>
-            )}
-            <button style={s.dismissBtn} onClick={onClose}>
-              Not right now
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
+                    Get help (takes half the time)
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-start text-muted-foreground"
+                    onClick={() => { onDelegate(definition.task_id); onClose(); }}
+                  >
+                    Delegate to staff
+                  </Button>
+                  {canForceReassign && (
+                    <Button
+                      variant="destructive"
+                      className="w-full justify-start"
+                      onClick={() => { onForceReassign(definition.task_id); onClose(); }}
+                    >
+                      Force-reassign
+                    </Button>
+                  )}
+                </>
+              )}
+
+              <Button variant="ghost" className="w-full text-muted-foreground" onClick={onClose}>
+                Not right now
+              </Button>
+            </>
+          )}
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   );
 }
-
-const s: Record<string, React.CSSProperties> = {
-  overlay: {
-    position: "fixed",
-    inset: 0,
-    backgroundColor: "#000000cc",
-    display: "flex",
-    alignItems: "flex-end",
-    zIndex: 200,
-  },
-  sheet: {
-    backgroundColor: "#1a2332",
-    borderRadius: "16px 16px 0 0",
-    padding: "0 1.25rem 2.5rem",
-    width: "100%",
-    maxWidth: 480,
-    margin: "0 auto",
-    position: "relative",
-    overflow: "hidden",
-  },
-  accent: {
-    height: 4,
-    backgroundColor: TASK_COLOR,
-    marginLeft: -20,
-    marginRight: -20,
-    marginBottom: "1rem",
-  },
-  header: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    marginBottom: "0.75rem",
-  },
-  typeLabel: {
-    fontSize: "0.65rem",
-    color: TASK_COLOR,
-    fontWeight: 700,
-    letterSpacing: "0.06em",
-    display: "block",
-    marginBottom: "0.2rem",
-    fontFamily: "'Segoe UI', system-ui, sans-serif",
-  },
-  title: {
-    margin: 0,
-    fontSize: "1.1rem",
-    fontWeight: 700,
-    color: "#e8e8e8",
-    lineHeight: 1.3,
-    fontFamily: "'Segoe UI', system-ui, sans-serif",
-  },
-  closeBtn: {
-    background: "none",
-    border: "none",
-    color: "#666",
-    fontSize: "1rem",
-    cursor: "pointer",
-    padding: "0.25rem",
-    flexShrink: 0,
-    marginLeft: "0.5rem",
-  },
-  description: {
-    margin: "0 0 1.25rem",
-    fontSize: "0.9rem",
-    color: "#ccc",
-    lineHeight: 1.55,
-    fontFamily: "'Segoe UI', system-ui, sans-serif",
-  },
-  progressSection: {
-    marginBottom: "1.25rem",
-    display: "flex",
-    flexDirection: "column",
-    gap: "0.4rem",
-  },
-  progressTrack: {
-    height: 8,
-    backgroundColor: "#374151",
-    borderRadius: 99,
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    backgroundColor: TASK_COLOR,
-    borderRadius: 99,
-    transition: "width 0.5s linear",
-  },
-  progressLabel: {
-    fontSize: "0.78rem",
-    color: "#888",
-    fontFamily: "'Segoe UI', system-ui, sans-serif",
-  },
-  actions: {
-    display: "flex",
-    flexDirection: "column",
-    gap: "0.6rem",
-  },
-  startBtn: {
-    backgroundColor: TASK_COLOR,
-    color: "#111827",
-    border: "none",
-    borderRadius: 10,
-    padding: "0.85rem 1rem",
-    fontSize: "0.95rem",
-    fontWeight: 700,
-    cursor: "pointer",
-    width: "100%",
-    fontFamily: "'Segoe UI', system-ui, sans-serif",
-  },
-  interruptBtn: {
-    backgroundColor: "#374151",
-    color: "#e8e8e8",
-    border: "none",
-    borderRadius: 10,
-    padding: "0.85rem 1rem",
-    fontSize: "0.9rem",
-    fontWeight: 600,
-    cursor: "pointer",
-    width: "100%",
-    fontFamily: "'Segoe UI', system-ui, sans-serif",
-  },
-  dismissBtn: {
-    backgroundColor: "transparent",
-    color: "#666",
-    border: "none",
-    padding: "0.4rem",
-    fontSize: "0.82rem",
-    cursor: "pointer",
-    width: "100%",
-    fontFamily: "'Segoe UI', system-ui, sans-serif",
-  },
-  shareBtn: {
-    backgroundColor: "transparent",
-    border: "1px solid #374151",
-    borderRadius: 10,
-    padding: "0.7rem 1rem",
-    color: "#6BA3BE",
-    fontSize: "0.88rem",
-    cursor: "pointer",
-    width: "100%",
-    fontFamily: "'Segoe UI', system-ui, sans-serif",
-    textAlign: "left",
-  },
-  delegateBtn: {
-    backgroundColor: "transparent",
-    border: "1px solid #374151",
-    borderRadius: 10,
-    padding: "0.7rem 1rem",
-    color: "#888",
-    fontSize: "0.88rem",
-    cursor: "pointer",
-    width: "100%",
-    fontFamily: "'Segoe UI', system-ui, sans-serif",
-    textAlign: "left",
-  },
-  forceBtn: {
-    backgroundColor: "#C8525022",
-    border: "1px solid #C85250",
-    borderRadius: 10,
-    padding: "0.7rem 1rem",
-    color: "#C85250",
-    fontSize: "0.88rem",
-    fontWeight: 600,
-    cursor: "pointer",
-    width: "100%",
-    fontFamily: "'Segoe UI', system-ui, sans-serif",
-    textAlign: "left",
-  },
-};
