@@ -6,7 +6,7 @@ SafeShift is a free, open-source food safety training game. Players pick a perso
 
 It's Papa's Pizzeria meets food safety certification. The goal is genuine occupational education delivered through gameplay.
 
-**License:** Creative Commons (CC BY 4.0)
+**License:** Apache 2.0
 **Owner:** Paul Galjan
 **Status:** Early development — web app first, mobile (iOS/Android) and streaming (Roku, etc.) later.
 

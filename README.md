@@ -41,9 +41,9 @@ SafeShift is an attempt to fix that. It's free, it's engaging, and it's grounded
 
 ## License
 
-**Source code and game data:** [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/) — free to use, share, and adapt with attribution.
+**Source code and game data:** [Apache License 2.0](./LICENSE) — free to use, modify, and distribute, with attribution and patent protection.
 
-**Art assets:** Copyright © Eli Galjan. All rights reserved. Not included in the CC BY 4.0 license. Forks must replace or remove artwork.
+**Art assets:** Copyright © Eli Galjan. All rights reserved. Not included in the Apache 2.0 license. Forks must replace or remove artwork.
 
 See [CREDITS.md](./CREDITS.md) for full details.
 
@@ -53,7 +53,10 @@ See [CREDITS.md](./CREDITS.md) for full details.
 
 SafeShift is a learning environment as much as a codebase. New contributors start here, solo, with Claude as a coding partner. See [CLAUDE.md](./CLAUDE.md) for the full contributor guide.
 
+**Contributors must sign the [Contributor License Agreement](./CLA.md)** before any PR can be merged. This lets Cleansheet maintain licensing flexibility while keeping the project open.
+
 Short version:
+- Sign the CLA (one-time, takes 30 seconds)
 - Read CLAUDE.md before writing any code
 - Small, focused PRs only
 - If Claude writes it and you can't explain it, don't ship it
