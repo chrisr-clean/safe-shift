@@ -18,8 +18,13 @@ interface Props {
   task: ActiveTask;
   elapsed: number;
   progressFraction: number;
+  canDelegate: boolean;
+  canForceReassign: boolean;
   onStart: (taskId: string) => void;
   onInterrupt: (taskId: string) => void;
+  onShare: (taskId: string) => void;
+  onDelegate: (taskId: string) => void;
+  onForceReassign: (taskId: string) => void;
   onClose: () => void;
 }
 
@@ -27,8 +32,13 @@ export default function TaskSheet({
   task,
   elapsed: _elapsed,
   progressFraction,
+  canDelegate,
+  canForceReassign,
   onStart,
   onInterrupt,
+  onShare,
+  onDelegate,
+  onForceReassign,
   onClose,
 }: Props) {
   const { isLandscape } = useOrientation();
@@ -102,6 +112,30 @@ export default function TaskSheet({
             >
               {hasProgress ? "Resume working" : "Start working"}
             </button>
+            {!hasProgress && canDelegate && (
+              <>
+                <button
+                  style={s.shareBtn}
+                  onClick={() => { onShare(definition.task_id); onClose(); }}
+                >
+                  Get help (takes half the time)
+                </button>
+                <button
+                  style={s.delegateBtn}
+                  onClick={() => { onDelegate(definition.task_id); onClose(); }}
+                >
+                  Delegate to staff
+                </button>
+                {canForceReassign && (
+                  <button
+                    style={s.forceBtn}
+                    onClick={() => { onForceReassign(definition.task_id); onClose(); }}
+                  >
+                    Force-reassign
+                  </button>
+                )}
+              </>
+            )}
             <button style={s.dismissBtn} onClick={onClose}>
               Not right now
             </button>
@@ -239,5 +273,42 @@ const s: Record<string, React.CSSProperties> = {
     cursor: "pointer",
     width: "100%",
     fontFamily: "'Segoe UI', system-ui, sans-serif",
+  },
+  shareBtn: {
+    backgroundColor: "transparent",
+    border: "1px solid #374151",
+    borderRadius: 10,
+    padding: "0.7rem 1rem",
+    color: "#6BA3BE",
+    fontSize: "0.88rem",
+    cursor: "pointer",
+    width: "100%",
+    fontFamily: "'Segoe UI', system-ui, sans-serif",
+    textAlign: "left",
+  },
+  delegateBtn: {
+    backgroundColor: "transparent",
+    border: "1px solid #374151",
+    borderRadius: 10,
+    padding: "0.7rem 1rem",
+    color: "#888",
+    fontSize: "0.88rem",
+    cursor: "pointer",
+    width: "100%",
+    fontFamily: "'Segoe UI', system-ui, sans-serif",
+    textAlign: "left",
+  },
+  forceBtn: {
+    backgroundColor: "#C8525022",
+    border: "1px solid #C85250",
+    borderRadius: 10,
+    padding: "0.7rem 1rem",
+    color: "#C85250",
+    fontSize: "0.88rem",
+    fontWeight: 600,
+    cursor: "pointer",
+    width: "100%",
+    fontFamily: "'Segoe UI', system-ui, sans-serif",
+    textAlign: "left",
   },
 };

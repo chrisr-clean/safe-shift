@@ -40,7 +40,7 @@ const PERSONAS: Persona[] = [
     teaching_focus: "Temperature monitoring, allergen management, equipment sanitation",
     color: "#6BA3BE",
     // Maya: methodical and detail-oriented — slower movement, but catches temperature issues
-    mechanical_modifiers: { movement_speed: 0.8 },
+    mechanical_modifiers: { movement_speed: 0.8, npc_success_rate: 0.65 },
   },
   {
     id: "darnell",
@@ -63,6 +63,7 @@ const PERSONAS: Persona[] = [
       low_severity_miss_rate: 0.35,
       response_window_bonus_seconds: 10,
       exclusive_decisions: { alert_types: ["documentation", "contamination"] },
+      npc_success_rate: 0.65,
     },
   },
   {
@@ -79,9 +80,11 @@ const PERSONAS: Persona[] = [
       "Food safety management systems, supervisor accountability, personnel hygiene",
     color: "#C85250",
     // Carmen: 40% more alerts than baseline — she owns her staff's mistakes too.
-    // NPC delegation deferred to a future feature.
+    // Higher NPC reliability (90%) and can force-reassign with supervisor authority.
     mechanical_modifiers: {
       alert_volume_multiplier: 1.4,
+      npc_success_rate: 0.90,
+      can_force_reassign: true,
     },
   },
 ];

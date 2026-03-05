@@ -10,7 +10,7 @@
  * See docs/game-design.md: "Decision option quality spectrum (not binary right/wrong)"
  */
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { ActiveAlert, ResolutionOption } from "../game/alertEngine";
 import type { Persona } from "./PersonaSelect";
 import { useOrientation } from "../hooks/useOrientation";
@@ -24,7 +24,11 @@ const SEVERITY_COLOR = {
 interface Props {
   alert: ActiveAlert;
   persona: Persona;
-  onDecide: (alertId: string, optionId: string) => void;
+  canDelegate: boolean;
+  canForceReassign: boolean;
+  onDecide: (alertId: string, optionId: string, shared: boolean) => void;
+  onDelegate: (alertId: string) => void;
+  onForceReassign: (alertId: string) => void;
   onClose: () => void;
 }
 
@@ -46,9 +50,19 @@ function filterOptionsForPersona(
   return options;
 }
 
-export default function DecisionSheet({ alert, persona, onDecide, onClose }: Props) {
+export default function DecisionSheet({
+  alert,
+  persona,
+  canDelegate,
+  canForceReassign,
+  onDecide,
+  onDelegate,
+  onForceReassign,
+  onClose,
+}: Props) {
   const { isLandscape } = useOrientation();
   const { definition } = alert;
+  const [shared, setShared] = useState(false);
 
   // Filter by persona, then shuffle on open. useMemo so they don't re-shuffle on re-render.
   const shuffledOptions = useMemo(
@@ -62,7 +76,7 @@ export default function DecisionSheet({ alert, persona, onDecide, onClose }: Pro
   const color = SEVERITY_COLOR[definition.severity];
 
   function handleOption(optionId: string) {
-    onDecide(definition.alert_id, optionId);
+    onDecide(definition.alert_id, optionId, shared);
   }
 
   return (
@@ -90,6 +104,14 @@ export default function DecisionSheet({ alert, persona, onDecide, onClose }: Pro
         {/* Alert description */}
         <p style={s.description}>{definition.description}</p>
 
+        {/* Share toggle — visible to all personas */}
+        <button
+          style={shared ? s.shareActive : s.shareBtn}
+          onClick={() => setShared(!shared)}
+        >
+          {shared ? "Getting help (faster)" : "Get help with this"}
+        </button>
+
         <p style={s.prompt}>What do you do?</p>
 
         {/* Decision options */}
@@ -104,6 +126,26 @@ export default function DecisionSheet({ alert, persona, onDecide, onClose }: Pro
             </button>
           ))}
         </div>
+
+        {/* Delegate section */}
+        {canDelegate && (
+          <div style={s.delegateRow}>
+            <button
+              style={s.delegateBtn}
+              onClick={() => { onDelegate(definition.alert_id); onClose(); }}
+            >
+              Delegate to staff
+            </button>
+            {canForceReassign && (
+              <button
+                style={s.forceBtn}
+                onClick={() => { onForceReassign(definition.alert_id); onClose(); }}
+              >
+                Force-reassign
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -202,5 +244,60 @@ const s: Record<string, React.CSSProperties> = {
     lineHeight: 1.45,
     fontFamily: "'Segoe UI', system-ui, sans-serif",
     width: "100%",
+  },
+  shareBtn: {
+    backgroundColor: "transparent",
+    border: "1px solid #374151",
+    borderRadius: 8,
+    padding: "0.5rem 0.85rem",
+    color: "#6BA3BE",
+    fontSize: "0.82rem",
+    cursor: "pointer",
+    marginBottom: "0.75rem",
+    fontFamily: "'Segoe UI', system-ui, sans-serif",
+    width: "100%",
+    textAlign: "left",
+  },
+  shareActive: {
+    backgroundColor: "#6BA3BE22",
+    border: "1px solid #6BA3BE",
+    borderRadius: 8,
+    padding: "0.5rem 0.85rem",
+    color: "#6BA3BE",
+    fontSize: "0.82rem",
+    cursor: "pointer",
+    marginBottom: "0.75rem",
+    fontFamily: "'Segoe UI', system-ui, sans-serif",
+    width: "100%",
+    textAlign: "left",
+    fontWeight: 600,
+  },
+  delegateRow: {
+    display: "flex",
+    gap: "0.5rem",
+    marginTop: "0.75rem",
+  },
+  delegateBtn: {
+    flex: 1,
+    backgroundColor: "transparent",
+    border: "1px solid #374151",
+    borderRadius: 8,
+    padding: "0.6rem 0.75rem",
+    color: "#888",
+    fontSize: "0.82rem",
+    cursor: "pointer",
+    fontFamily: "'Segoe UI', system-ui, sans-serif",
+  },
+  forceBtn: {
+    flex: 1,
+    backgroundColor: "#C8525022",
+    border: "1px solid #C85250",
+    borderRadius: 8,
+    padding: "0.6rem 0.75rem",
+    color: "#C85250",
+    fontSize: "0.82rem",
+    cursor: "pointer",
+    fontFamily: "'Segoe UI', system-ui, sans-serif",
+    fontWeight: 600,
   },
 };

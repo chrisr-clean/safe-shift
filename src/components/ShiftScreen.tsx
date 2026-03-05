@@ -89,6 +89,7 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
   useEffect(() => { onShiftEndRef.current = onShiftEnd; }, [onShiftEnd]);
 
   const movementSpeed = persona.mechanical_modifiers?.movement_speed ?? 1.0;
+  const npcSuccessRate = persona.mechanical_modifiers?.npc_success_rate ?? 0.65;
 
   // ── Engine setup ─────────────────────────────────────────────────────────────
 
@@ -220,14 +221,51 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
     }
   }, []);
 
-  const handleDecision = useCallback((alertId: string, optionId: string) => {
+  const handleDecision = useCallback((alertId: string, optionId: string, shared = false) => {
     const engine = alertEngineRef.current;
     if (!engine) return;
-    engine.resolveAlert(alertId, optionId);
+    engine.resolveAlert(alertId, optionId, shared);
     setActiveAlerts([...engine.getActiveAlerts()]);
     setSelectedAlertId(null);
     resumeAfterReading();
   }, [resumeAfterReading]);
+
+  const handleDelegateAlert = useCallback((alertId: string) => {
+    alertEngineRef.current?.delegateAlert(alertId, npcSuccessRate);
+    setActiveAlerts([...alertEngineRef.current!.getActiveAlerts()]);
+    setSelectedAlertId(null);
+    resumeAfterReading();
+  }, [npcSuccessRate, resumeAfterReading]);
+
+  const handleForceReassignAlert = useCallback((alertId: string) => {
+    alertEngineRef.current?.delegateAlert(alertId, 0.90);
+    setActiveAlerts([...alertEngineRef.current!.getActiveAlerts()]);
+    setSelectedAlertId(null);
+    resumeAfterReading();
+  }, [resumeAfterReading]);
+
+  // ── Task delegation handlers ────────────────────────────────────────────────
+
+  const handleDelegateTask = useCallback((taskId: string) => {
+    const engine = taskEngineRef.current;
+    if (!engine) return;
+    engine.delegateTask(taskId, npcSuccessRate);
+    setActiveTasks([...engine.getActiveTasks()]);
+  }, [npcSuccessRate]);
+
+  const handleForceReassignTask = useCallback((taskId: string) => {
+    const engine = taskEngineRef.current;
+    if (!engine) return;
+    engine.delegateTask(taskId, 0.90);
+    setActiveTasks([...engine.getActiveTasks()]);
+  }, []);
+
+  const handleShareTask = useCallback((taskId: string) => {
+    const engine = taskEngineRef.current;
+    if (!engine) return;
+    engine.shareTask(taskId);
+    setActiveTasks([...engine.getActiveTasks()]);
+  }, []);
 
   // ── Task handlers ───────────────────────────────────────────────────────────
 
@@ -408,7 +446,11 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
         <DecisionSheet
           alert={selectedAlert}
           persona={persona}
+          canDelegate={true}
+          canForceReassign={persona.id === "carmen"}
           onDecide={handleDecision}
+          onDelegate={handleDelegateAlert}
+          onForceReassign={handleForceReassignAlert}
           onClose={() => { setSelectedAlertId(null); resumeAfterReading(); }}
         />
       )}
@@ -421,8 +463,13 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
           progressFraction={
             taskEngineRef.current?.progressFraction(selectedTask, elapsed) ?? 0
           }
+          canDelegate={true}
+          canForceReassign={persona.id === "carmen"}
           onStart={handleTaskStart}
           onInterrupt={handleTaskInterrupt}
+          onShare={handleShareTask}
+          onDelegate={handleDelegateTask}
+          onForceReassign={handleForceReassignTask}
           onClose={() => setSelectedTaskId(null)}
         />
       )}

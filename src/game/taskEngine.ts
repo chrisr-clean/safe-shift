@@ -45,6 +45,7 @@ export type TaskStatus =
   | "scheduled"    // not yet visible to player
   | "active"       // in queue, not started or interrupted
   | "in_progress"  // player actively working on it
+  | "delegated"    // NPC is handling it; hidden from player queue until resolution attempt
   | "completed"    // work finished in time
   | "missed";      // window expired
 
@@ -61,6 +62,13 @@ export interface ActiveTask {
   progress_ms: number;
   /** Shift elapsed ms when the current work session started (null if not in progress) */
   work_started_at_shift_ms: number | null;
+  // ── Delegation fields (set when status === "delegated") ──
+  /** NPC name assigned to this task */
+  npc_name?: string;
+  /** Shift ms when NPC resolution attempt concludes */
+  delegation_resolve_at_ms?: number;
+  /** Success rate captured at delegation time */
+  delegation_success_rate?: number;
 }
 
 export interface TaskEngineState {
@@ -81,12 +89,16 @@ export type TaskEngineEvent =
   | { type: "task_started"; task_id: string }
   | { type: "task_interrupted"; task_id: string; progress_fraction: number }
   | { type: "task_completed"; task_id: string }
-  | { type: "task_missed"; task_id: string; performance_impact: number };
+  | { type: "task_missed"; task_id: string; performance_impact: number }
+  | { type: "task_shared"; task_id: string }
+  | { type: "task_delegated"; task_id: string; npc_name: string }
+  | { type: "task_delegation_failed"; task_id: string; npc_name: string };
 
 // ─── Engine ───────────────────────────────────────────────────────────────────
 
 const BASE_DURATION_MS = 15 * 60 * 1000;
 const PERF_COMPLETE_BONUS = 5;
+const TASK_NPC_NAMES = ["Alex", "Jordan", "Sam", "Pat", "Riley"];
 
 export class TaskEngine {
   private state: TaskEngineState;
@@ -190,6 +202,16 @@ export class TaskEngine {
           }
           break;
         }
+
+        case "delegated":
+          if (elapsedMs >= task.delegation_resolve_at_ms!) {
+            if (Math.random() < task.delegation_success_rate!) {
+              this.completeDelegatedTask(task.definition.task_id, elapsedMs);
+            } else {
+              this.failDelegatedTask(task.definition.task_id);
+            }
+          }
+          break;
       }
     }
   }
@@ -208,6 +230,37 @@ export class TaskEngine {
     task.status = "in_progress";
     task.work_started_at_shift_ms = elapsedMs;
     this.emit({ type: "task_started", task_id: taskId });
+  }
+
+  /**
+   * Player delegates a task to an NPC. Task leaves the player queue.
+   * NPC resolves attempt at 60–90% through the remaining window.
+   * On success, player gets half the performance bonus (didn't do the work).
+   * On fail, task returns to active with a shortened window.
+   */
+  delegateTask(taskId: string, successRate: number): string {
+    const task = this.requireStatus(taskId, "active");
+    const npcName = TASK_NPC_NAMES[Math.floor(Math.random() * TASK_NPC_NAMES.length)];
+    const remaining = task.expires_at_ms - this.state.shift_elapsed_ms;
+    const resolveAt = this.state.shift_elapsed_ms + remaining * (60 + Math.random() * 30) / 100;
+
+    task.status = "delegated";
+    task.npc_name = npcName;
+    task.delegation_resolve_at_ms = resolveAt;
+    task.delegation_success_rate = successRate;
+
+    this.emit({ type: "task_delegated", task_id: taskId, npc_name: npcName });
+    return npcName;
+  }
+
+  /**
+   * NPC helps the player with the task. Halves the required work duration.
+   * Player still needs to start and complete the task themselves.
+   */
+  shareTask(taskId: string): void {
+    const task = this.requireStatus(taskId, "active");
+    task.required_duration_ms = Math.max(5000, Math.floor(task.required_duration_ms * 0.5));
+    this.emit({ type: "task_shared", task_id: taskId });
   }
 
   interruptWork(taskId: string, elapsedMs: number): void {
@@ -263,6 +316,36 @@ export class TaskEngine {
       task_id: taskId,
       performance_impact: task.definition.performance_impact,
     });
+  }
+
+  /** NPC completed the delegated task — half the performance bonus since player didn't do it. */
+  private completeDelegatedTask(taskId: string, elapsedMs: number): void {
+    const task = this.state.tasks[taskId];
+    task.progress_ms = task.required_duration_ms;
+    task.work_started_at_shift_ms = null;
+    task.status = "completed";
+    this.state.completed += 1;
+    // Half bonus — NPC did the work
+    this.state.performance_score = Math.min(
+      100,
+      this.state.performance_score + Math.floor(PERF_COMPLETE_BONUS / 2)
+    );
+    this.emit({ type: "task_completed", task_id: taskId });
+    void elapsedMs;
+  }
+
+  /** NPC failed — return task to active with shortened window. */
+  private failDelegatedTask(taskId: string): void {
+    const task = this.state.tasks[taskId];
+    const remaining = task.expires_at_ms - this.state.shift_elapsed_ms;
+    task.expires_at_ms = this.state.shift_elapsed_ms + Math.max(10000, remaining * 0.5);
+    task.status = "active";
+    const npcName = task.npc_name ?? "NPC";
+    task.npc_name = undefined;
+    task.delegation_resolve_at_ms = undefined;
+    task.delegation_success_rate = undefined;
+
+    this.emit({ type: "task_delegation_failed", task_id: taskId, npc_name: npcName });
   }
 
   private requireStatus(taskId: string, status: TaskStatus): ActiveTask {

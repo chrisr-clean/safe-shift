@@ -37,6 +37,7 @@ export type AlertStatus =
   | "scheduled"    // Not yet visible to player
   | "active"       // On player's alert queue, awaiting decision
   | "in_progress"  // Player chose an option; work is being executed
+  | "delegated"    // NPC is handling it; hidden from player queue until resolution attempt
   | "resolved"     // Work complete; outcome applied
   | "missed"       // Consequence window elapsed without resolution
   | "cascade_child"; // Spawned by a parent alert — only becomes active when parent fails
@@ -82,6 +83,10 @@ export interface PersonaMechanicalModifiers {
   exclusive_decisions?: { alert_types: AlertType[] };
   /** Movement speed multiplier. >1.0 = faster (Darnell 1.5×); <1.0 = slower (Maya 0.8×). Default 1.0. */
   movement_speed?: number;
+  /** Probability (0–1) NPC succeeds when alert/task is delegated. Default 0.65. */
+  npc_success_rate?: number;
+  /** Carmen only: can force-reassign with elevated NPC success rate. */
+  can_force_reassign?: boolean;
 }
 
 export interface DebriefContent {
@@ -134,6 +139,13 @@ export interface ActiveAlert {
   work_started_at_ms?: number;
   /** Required work duration in ms (severity-based) */
   work_required_ms?: number;
+  // ── Delegation fields (set when status === "delegated") ──
+  /** NPC name displayed in UI during delegation ("Alex", "Jordan", etc.) */
+  npc_name?: string;
+  /** Shift ms when NPC resolution attempt concludes (success or failure) */
+  delegation_resolve_at_ms?: number;
+  /** Success rate captured at delegation time */
+  delegation_success_rate?: number;
 }
 
 export interface AlertEngineState {
@@ -345,6 +357,16 @@ export class AlertEngine {
           }
           break;
 
+        case "delegated":
+          if (elapsedMs >= alert.delegation_resolve_at_ms!) {
+            if (Math.random() < alert.delegation_success_rate!) {
+              this.completeDelegation(id);
+            } else {
+              this.failDelegation(id);
+            }
+          }
+          break;
+
         // resolved / missed / cascade_child: no further processing
       }
     }
@@ -366,8 +388,9 @@ export class AlertEngine {
   /**
    * Player selects a resolution option for an alert.
    * Starts the work execution phase — outcome is applied when work completes.
+   * If shared=true, NPC is helping: work duration is halved.
    */
-  resolveAlert(alertId: string, optionId: string): void {
+  resolveAlert(alertId: string, optionId: string, shared = false): void {
     const alert = this.requireActive(alertId);
 
     const option = alert.definition.resolution_options.find(
@@ -381,8 +404,31 @@ export class AlertEngine {
     alert.pending_option = option;
     alert.work_started_at_ms = this.state.shift_elapsed_ms;
     alert.work_required_ms = workDurationMs(alert.definition, option);
+    if (shared) {
+      alert.work_required_ms = Math.max(5000, Math.floor(alert.work_required_ms * 0.5));
+    }
 
     this.emit({ type: "alert_work_started", alert_id: alertId, option_id: optionId });
+  }
+
+  /**
+   * Player delegates an alert to an NPC. Alert leaves the player queue.
+   * NPC will attempt resolution at 50–80% through the remaining consequence window.
+   * On failure, alert returns to active with a shortened window.
+   */
+  delegateAlert(alertId: string, successRate: number): string {
+    const alert = this.requireActive(alertId);
+    const npcName = pickNpc();
+    const remaining = alert.consequence_at_ms - this.state.shift_elapsed_ms;
+    const resolveAt = this.state.shift_elapsed_ms + remaining * randomBetween(50, 80) / 100;
+
+    alert.status = "delegated";
+    alert.npc_name = npcName;
+    alert.delegation_resolve_at_ms = resolveAt;
+    alert.delegation_success_rate = successRate;
+
+    this.emit({ type: "alert_delegated", alert_id: alertId, npc_name: npcName });
+    return npcName;
   }
 
   // ─── Internal ────────────────────────────────────────────────────────────────
@@ -411,6 +457,48 @@ export class AlertEngine {
       quality: option.quality,
       illness_delta: option.illness_delta,
     });
+  }
+
+  /** NPC successfully resolved the delegated alert — acceptable quality outcome. */
+  private completeDelegation(alertId: string): void {
+    const alert = this.state.alerts[alertId];
+    const def = alert.definition;
+    const syntheticOption: ResolutionOption = {
+      option_id: "npc_handled",
+      label: `Delegated to ${alert.npc_name}`,
+      quality: "acceptable",
+      outcome: "NPC worker handled the situation.",
+      illness_delta: Math.round(def.illness_load * 0.1),
+    };
+
+    alert.status = "resolved";
+    alert.chosen_option = syntheticOption;
+    alert.resolved_at_ms = this.state.shift_elapsed_ms;
+    alert.illness_contribution = syntheticOption.illness_delta;
+    this.state.total_illness += syntheticOption.illness_delta;
+
+    this.emit({
+      type: "alert_resolved",
+      alert_id: alertId,
+      option_id: "npc_handled",
+      quality: "acceptable",
+      illness_delta: syntheticOption.illness_delta,
+    });
+  }
+
+  /** NPC failed to resolve the delegated alert — returns to active with shortened window. */
+  private failDelegation(alertId: string): void {
+    const alert = this.state.alerts[alertId];
+    const remaining = alert.consequence_at_ms - this.state.shift_elapsed_ms;
+    // Give 40% of the original remaining window back
+    alert.consequence_at_ms = this.state.shift_elapsed_ms + Math.max(10000, remaining * 0.4);
+    alert.status = "active";
+    const npcName = alert.npc_name;
+    alert.npc_name = undefined;
+    alert.delegation_resolve_at_ms = undefined;
+    alert.delegation_success_rate = undefined;
+
+    this.emit({ type: "alert_delegation_failed", alert_id: alertId, npc_name: npcName ?? "NPC" });
   }
 
   private activateAlert(alertId: string): void {
@@ -539,6 +627,13 @@ export class AlertEngine {
     for (const [id, alert] of Object.entries(this.state.alerts)) {
       if (alert.status === "active") {
         this.fireConsequence(id, "missed");
+      } else if (alert.status === "delegated") {
+        // Shift ended while NPC was still working — do a final resolution roll
+        if (Math.random() < (alert.delegation_success_rate ?? 0.65)) {
+          this.completeDelegation(id);
+        } else {
+          this.fireConsequence(id, "missed");
+        }
       }
     }
   }
@@ -563,9 +658,14 @@ export type AlertEngineEvent =
       reason: "missed";
       illness_delta: number;
     }
-  | { type: "cascade_spawned"; parent_id: string; child_id: string };
+  | { type: "cascade_spawned"; parent_id: string; child_id: string }
+  | { type: "alert_delegated"; alert_id: string; npc_name: string }
+  | { type: "alert_delegation_failed"; alert_id: string; npc_name: string };
 
 // ─── Utilities ────────────────────────────────────────────────────────────────
+
+const NPC_NAMES = ["Alex", "Jordan", "Sam", "Pat", "Riley"];
+function pickNpc(): string { return NPC_NAMES[Math.floor(Math.random() * NPC_NAMES.length)]; }
 
 function randomBetween(minMs: number, maxMs: number): number {
   return Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs;
