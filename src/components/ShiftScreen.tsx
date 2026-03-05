@@ -20,6 +20,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useTheme } from "../hooks/useTheme";
+import { haptics } from "../lib/haptics";
 import type { Persona } from "./PersonaSelect";
 import type { ShiftSettings } from "./ShiftConfig";
 import { useOrientation } from "../hooks/useOrientation";
@@ -123,10 +124,29 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
       }
     });
 
+    const unsubAlerts = alertEngine.on((event) => {
+      if (event.type === "alert_activated") {
+        const alert = alertEngine.getAlertById(event.alert_id);
+        if (alert?.definition.severity === "critical") haptics.alertCritical();
+        else haptics.alertNew();
+      }
+      if (event.type === "alert_resolved")        haptics.taskDone();
+      if (event.type === "alert_delegation_failed") haptics.delegateFail();
+      if (event.type === "cascade_spawned")       haptics.alertCritical();
+    });
+
+    const unsubTasks = taskEngine.on((event) => {
+      if (event.type === "task_activated")         haptics.taskNew();
+      if (event.type === "task_completed")         haptics.taskDone();
+      if (event.type === "task_delegation_failed") haptics.delegateFail();
+    });
+
     timer.start();
 
     return () => {
       unsubTimer();
+      unsubAlerts();
+      unsubTasks();
       if (timerRef.current?.isRunning()) timerRef.current.pause();
     };
   }, [persona.id, config.durationMs, config.maxAlerts]);
@@ -144,6 +164,7 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
     setPlayerZone(ts.to);
     travelStateRef.current = null;
     setTravelState(null);
+    haptics.arrive();
 
     const action = pendingActionRef.current;
     pendingActionRef.current = null;
@@ -196,6 +217,8 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
     const alert = alertEngineRef.current?.getAlertById(alertId);
     if (!alert) return;
     const targetZone = ALERT_TYPE_TO_ZONE[alert.definition.alert_type] ?? "floor";
+
+    haptics.select();
 
     if (playerZoneRef.current === targetZone) {
       // In zone — open sheet and pause clock
@@ -275,6 +298,8 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
     const task = taskEngineRef.current?.getTaskById(taskId);
     if (!task) return;
     const targetZone = task.definition.zone_id ?? "floor";
+
+    haptics.select();
 
     if (playerZoneRef.current === targetZone) {
       setSelectedTaskId(taskId);
