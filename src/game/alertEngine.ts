@@ -53,6 +53,8 @@ export interface ResolutionOption {
   deferred_consequence_delay_seconds?: number;
   /** Semantic tags used to filter options per persona. e.g. ["log_and_report"] */
   option_tags?: string[];
+  /** Work duration in seconds for this specific option. If absent, falls back to severity-based default. */
+  work_duration_seconds?: number;
 }
 
 /**
@@ -378,7 +380,7 @@ export class AlertEngine {
     alert.status = "in_progress";
     alert.pending_option = option;
     alert.work_started_at_ms = this.state.shift_elapsed_ms;
-    alert.work_required_ms = workDurationMs(alert.definition);
+    alert.work_required_ms = workDurationMs(alert.definition, option);
 
     this.emit({ type: "alert_work_started", alert_id: alertId, option_id: optionId });
   }
@@ -555,10 +557,13 @@ function randomBetween(minMs: number, maxMs: number): number {
 
 /**
  * How long the player spends executing their chosen action.
- * Severity proxy: higher stakes = more involved procedure.
- * Low: 20s (quick physical action), Medium: 40s, Critical: 60s.
+ * Reads from the option's work_duration_seconds if present;
+ * falls back to severity-based defaults (low: 20s, medium: 40s, critical: 60s).
  */
-function workDurationMs(def: AlertDefinition): number {
+function workDurationMs(def: AlertDefinition, option: ResolutionOption): number {
+  if (option.work_duration_seconds !== undefined) {
+    return option.work_duration_seconds * 1000;
+  }
   const BASE_SECONDS = { low: 20, medium: 40, critical: 60 } as const;
   return BASE_SECONDS[def.severity] * 1000;
 }

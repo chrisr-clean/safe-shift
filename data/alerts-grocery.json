@@ -31,6 +31,7 @@
           "quality": "best",
           "outcome": "Alert resolved. No cascade. Maintenance ticket logged.",
           "illness_delta": 0,
+          "work_duration_seconds": 180,
           "educational_note": "Correct procedure: verify with calibrated thermometer, protect product, document, escalate.",
           "cascade_triggers": []
         },
@@ -40,6 +41,7 @@
           "quality": "acceptable",
           "outcome": "High-risk product protected. Some product remains at risk. Cascade delayed but not eliminated.",
           "illness_delta": 0,
+          "work_duration_seconds": 90,
           "cascade_triggers": ["walk_in_product_temp_excursion_partial"]
         },
         {
@@ -48,6 +50,7 @@
           "quality": "deferred",
           "outcome": "Temperature continues to rise. Cascade triggers after delay.",
           "illness_delta": 0,
+          "work_duration_seconds": 15,
           "cascade_triggers": ["walk_in_product_temp_excursion_full"],
           "deferred_consequence_delay_seconds": 300
         },
@@ -57,6 +60,7 @@
           "quality": "wrong",
           "outcome": "Alarm silenced but underlying temperature excursion continues unmonitored. Cascade triggers.",
           "illness_delta": 0,
+          "work_duration_seconds": 20,
           "cascade_triggers": ["walk_in_product_temp_excursion_full"],
           "source": "Common behavior in FDA inspection reports: alarm fatigue leading to alarm reset without verification"
         }
@@ -91,6 +95,7 @@
           "quality": "best",
           "outcome": "Product discarded. Illness prevented.",
           "illness_delta": 0,
+          "work_duration_seconds": 90,
           "cascade_triggers": []
         },
         {
@@ -99,6 +104,7 @@
           "quality": "acceptable",
           "outcome": "Product temporarily removed. Needs follow-through — if not discarded, illness load deferred.",
           "illness_delta": 0,
+          "work_duration_seconds": 60,
           "cascade_triggers": ["quarantine_not_followed_through"]
         },
         {
@@ -107,6 +113,7 @@
           "quality": "deferred",
           "outcome": "Product sold during delay. Partial illness load.",
           "illness_delta": 6,
+          "work_duration_seconds": 30,
           "cascade_triggers": []
         },
         {
@@ -115,6 +122,7 @@
           "quality": "wrong",
           "outcome": "Contaminated product preserved and eventually sold. Full illness load.",
           "illness_delta": 12,
+          "work_duration_seconds": 45,
           "source": "FDA inspection reports: product visual inspection substituted for temperature verification is a recurring violation",
           "cascade_triggers": []
         }
@@ -146,6 +154,7 @@
           "quality": "best",
           "outcome": "Illness prevented.",
           "illness_delta": 0,
+          "work_duration_seconds": 90,
           "cascade_triggers": []
         },
         {
@@ -154,6 +163,7 @@
           "quality": "wrong",
           "outcome": "Cumulative time in danger zone is not tracked. Product reaches 4-hour limit unnoticed.",
           "illness_delta": 5,
+          "work_duration_seconds": 45,
           "cascade_triggers": []
         }
       ],
@@ -183,6 +193,7 @@
           "quality": "best",
           "outcome": "Case corrected. Product safe.",
           "illness_delta": 0,
+          "work_duration_seconds": 180,
           "cascade_triggers": []
         },
         {
@@ -191,6 +202,7 @@
           "quality": "acceptable",
           "outcome": "High-risk product protected. Case continues to run warm.",
           "illness_delta": 0,
+          "work_duration_seconds": 90,
           "cascade_triggers": []
         },
         {
@@ -199,6 +211,7 @@
           "quality": "deferred",
           "outcome": "Existing product continues warming. Cascade triggers.",
           "illness_delta": 0,
+          "work_duration_seconds": 15,
           "cascade_triggers": ["deli_product_time_temperature_abuse"]
         },
         {
@@ -207,6 +220,7 @@
           "quality": "wrong",
           "outcome": "Ice does not maintain consistent temperature. Cross-contamination risk from meltwater. Partial illness load.",
           "illness_delta": 4,
+          "work_duration_seconds": 60,
           "source": "ServSafe Manager 7th Edition: improper cooling methods for display case product",
           "cascade_triggers": []
         }
@@ -239,6 +253,7 @@
           "quality": "best",
           "outcome": "Illness prevented. Cost absorbed.",
           "illness_delta": 0,
+          "work_duration_seconds": 60,
           "cascade_triggers": []
         },
         {
@@ -247,6 +262,7 @@
           "quality": "wrong",
           "outcome": "Unsafe product sold to customers. Full illness load.",
           "illness_delta": 8,
+          "work_duration_seconds": 45,
           "source": "Real-world pattern: time-temperature abused product moved to discount section instead of discarded"
         }
       ],
@@ -277,6 +293,7 @@
           "quality": "best",
           "outcome": "Noncompliant product rejected at the door. No illness.",
           "illness_delta": 0,
+          "work_duration_seconds": 120,
           "cascade_triggers": []
         },
         {
@@ -285,6 +302,7 @@
           "quality": "acceptable",
           "outcome": "Product quarantined. Illness prevented if manager follows through.",
           "illness_delta": 0,
+          "work_duration_seconds": 90,
           "cascade_triggers": ["quarantine_not_followed_through"]
         },
         {
@@ -293,6 +311,7 @@
           "quality": "deferred",
           "outcome": "Product accepted and stored. Time-temperature abuse may already be at 2+ hours.",
           "illness_delta": 0,
+          "work_duration_seconds": 30,
           "cascade_triggers": ["receiving_product_sold"]
         },
         {
@@ -301,6 +320,7 @@
           "quality": "wrong",
           "outcome": "Noncompliant product accepted and stocked. Illness load from eventual sale.",
           "illness_delta": 7,
+          "work_duration_seconds": 20,
           "source": "FDA Food Code inspection reports: most common receiving violation is failure to temperature-check or reject noncompliant product",
           "cascade_triggers": []
         }
@@ -333,6 +353,7 @@
           "quality": "best",
           "outcome": "Product removed before sale. Illness prevented.",
           "illness_delta": 0,
+          "work_duration_seconds": 45,
           "cascade_triggers": []
         },
         {
@@ -341,6 +362,7 @@
           "quality": "deferred",
           "outcome": "Product sells during delay.",
           "illness_delta": 7,
+          "work_duration_seconds": 10,
           "cascade_triggers": []
         }
       ],
@@ -370,6 +392,7 @@
           "quality": "best",
           "outcome": "Slicer sanitized. No further cross-contamination.",
           "illness_delta": 0,
+          "work_duration_seconds": 300,
           "cascade_triggers": [],
           "option_tags": ["log_and_report"]
         },
@@ -379,6 +402,7 @@
           "quality": "acceptable",
           "outcome": "Surface contamination reduced but not eliminated. Partial cascade.",
           "illness_delta": 0,
+          "work_duration_seconds": 60,
           "cascade_triggers": ["allergen_cross_contact_deli"]
         },
         {
@@ -387,6 +411,7 @@
           "quality": "wrong",
           "outcome": "Rinsing is not sanitizing. Listeria and allergen residue remain. Illness load triggered.",
           "illness_delta": 9,
+          "work_duration_seconds": 20,
           "source": "ServSafe Manager 7th Edition: rinsing not equivalent to sanitizing; Listeria monocytogenes can survive on slicers for extended periods",
           "cascade_triggers": []
         }
@@ -420,6 +445,7 @@
           "quality": "best",
           "outcome": "Cross-contact prevented.",
           "illness_delta": 0,
+          "work_duration_seconds": 45,
           "cascade_triggers": [],
           "option_tags": ["log_and_report"]
         },
@@ -429,6 +455,7 @@
           "quality": "wrong",
           "outcome": "Cross-contact with allergen. Customer hospitalized.",
           "illness_delta": 2,
+          "work_duration_seconds": 10,
           "source": "Real-world pattern: reliance on verbal allergy disclosure rather than order system flags"
         }
       ],
@@ -458,6 +485,7 @@
           "quality": "best",
           "outcome": "Older product will sell first. Expiration violations prevented.",
           "illness_delta": 0,
+          "work_duration_seconds": 90,
           "cascade_triggers": []
         },
         {
@@ -466,6 +494,7 @@
           "quality": "deferred",
           "outcome": "Old product will stay blocked. Expiration date violations likely.",
           "illness_delta": 1,
+          "work_duration_seconds": 15,
           "cascade_triggers": []
         },
         {
@@ -474,6 +503,7 @@
           "quality": "wrong",
           "outcome": "Misunderstanding of FIFO purpose. Older product expires unsold, creating waste and eventual removal costs.",
           "illness_delta": 3,
+          "work_duration_seconds": 10,
           "source": "ServSafe Manager 7th Edition, Chapter 5: FIFO is about preventing expiration violations, not customer preference"
         }
       ],
@@ -505,6 +535,7 @@
           "quality": "best",
           "outcome": "No further contamination. Worker compensated per policy (out of scope for game, but noted in debrief).",
           "illness_delta": 0,
+          "work_duration_seconds": 90,
           "cascade_triggers": []
         },
         {
@@ -513,6 +544,7 @@
           "quality": "acceptable",
           "outcome": "Risk reduced but not eliminated. Norovirus shed on surfaces.",
           "illness_delta": 4,
+          "work_duration_seconds": 60,
           "cascade_triggers": []
         },
         {
@@ -521,6 +553,7 @@
           "quality": "deferred",
           "outcome": "Worker continues handling food. High illness load accumulates.",
           "illness_delta": 10,
+          "work_duration_seconds": 20,
           "cascade_triggers": []
         },
         {
@@ -529,6 +562,7 @@
           "quality": "wrong",
           "outcome": "Ill worker continues handling food for remainder of shift. Maximum illness load.",
           "illness_delta": 14,
+          "work_duration_seconds": 10,
           "source": "CDC foodborne illness data: ill food workers are a leading cause of norovirus outbreaks in food service settings"
         }
       ],
@@ -559,6 +593,7 @@
           "quality": "best",
           "outcome": "Log accurate. Regulatory exposure minimized.",
           "illness_delta": 0,
+          "work_duration_seconds": 120,
           "cascade_triggers": [],
           "option_tags": ["log_and_report"]
         },
@@ -568,6 +603,7 @@
           "quality": "wrong",
           "outcome": "Falsified temperature records. Regulatory violation. If there was a real excursion, it's now undetectable.",
           "illness_delta": 0,
+          "work_duration_seconds": 30,
           "notes": "Illness load is 0 but this triggers a special 'regulatory finding' in the debrief that increases end-of-shift score penalty",
           "source": "FDA inspection reports: falsified temperature logs are a common critical finding and can result in permit suspension"
         },
@@ -577,6 +613,7 @@
           "quality": "deferred",
           "outcome": "Gap persists. If a health inspector visits, it's a documented violation.",
           "illness_delta": 0,
+          "work_duration_seconds": 10,
           "cascade_triggers": []
         }
       ],
@@ -607,6 +644,7 @@
           "quality": "best",
           "outcome": "High-risk product rejected.",
           "illness_delta": 0,
+          "work_duration_seconds": 90,
           "cascade_triggers": []
         },
         {
@@ -615,6 +653,7 @@
           "quality": "acceptable",
           "outcome": "Cans held for inspection. No illness if vendor confirms.",
           "illness_delta": 0,
+          "work_duration_seconds": 60,
           "cascade_triggers": []
         },
         {
@@ -623,6 +662,7 @@
           "quality": "wrong",
           "outcome": "Seam-dented cans accepted. Risk of Clostridium botulinum if seal is compromised.",
           "illness_delta": 6,
+          "work_duration_seconds": 20,
           "source": "FDA: seam or top dents on cans compromise the hermetic seal and create Clostridium botulinum risk"
         }
       ],
@@ -653,6 +693,7 @@
           "quality": "best",
           "outcome": "Door closed. No temperature impact.",
           "illness_delta": 0,
+          "work_duration_seconds": 30,
           "cascade_triggers": []
         },
         {
@@ -661,6 +702,7 @@
           "quality": "deferred",
           "outcome": "Temperature may begin rising. Possible cascade to walk_in_cooler_temp_high.",
           "illness_delta": 0,
+          "work_duration_seconds": 10,
           "cascade_triggers": ["walk_in_cooler_temp_high"]
         }
       ],
@@ -692,6 +734,7 @@
           "quality": "best",
           "outcome": "Illness prevented.",
           "illness_delta": 0,
+          "work_duration_seconds": 90,
           "cascade_triggers": []
         },
         {
@@ -699,7 +742,8 @@
           "label": "It's been sitting here long enough — restock it",
           "quality": "wrong",
           "outcome": "Time-temperature abused product returned to sale. Illness load.",
-          "illness_delta": 5
+          "illness_delta": 5,
+          "work_duration_seconds": 30
         }
       ],
       "educational_tag": "time_temperature_abuse",
