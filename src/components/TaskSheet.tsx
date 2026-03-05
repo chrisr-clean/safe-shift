@@ -125,9 +125,9 @@ export default function TaskSheet({
                   <Button
                     variant="outline"
                     className="w-full justify-start text-primary"
-                    onClick={() => { onShare(definition.task_id); onClose(); }}
+                    onClick={() => { onShare(definition.task_id); onStart(definition.task_id); onClose(); }}
                   >
-                    Get help (takes half the time)
+                    Get help — start now (half the time)
                   </Button>
                   <Button
                     variant="outline"
