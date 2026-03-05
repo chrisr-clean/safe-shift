@@ -424,10 +424,12 @@ function randomBetween(minMs: number, maxMs: number): number {
 export function performanceRating(score: number): {
   label: string;
   color: string;
+  /** CSS variable–compatible color for Tailwind/shadcn contexts */
+  cssColor: string;
 } {
-  if (score >= 90) return { label: "Model employee",    color: "#6BA3BE" };
-  if (score >= 75) return { label: "Solid shift",       color: "#6BA3BE" };
-  if (score >= 60) return { label: "Could do better",   color: "#E8A838" };
-  if (score >= 40) return { label: "Warning issued",    color: "#E8A838" };
-  return              { label: "Terminated",            color: "#C85250" };
+  if (score >= 90) return { label: "Model employee",  color: "#6BA3BE", cssColor: "hsl(var(--primary))" };
+  if (score >= 75) return { label: "Solid shift",     color: "#6BA3BE", cssColor: "hsl(var(--primary))" };
+  if (score >= 60) return { label: "Could do better", color: "#E8A838", cssColor: "hsl(var(--warning))" };
+  if (score >= 40) return { label: "Warning issued",  color: "#E8A838", cssColor: "hsl(var(--warning))" };
+  return             { label: "Terminated",           color: "#C85250", cssColor: "hsl(var(--destructive))" };
 }
