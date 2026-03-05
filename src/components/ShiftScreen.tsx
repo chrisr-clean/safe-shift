@@ -113,6 +113,7 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
       }
       if (event.type === "shift_ended") {
         setPhase("ended");
+        alertEngine.finalizeShift();
         onShiftEndRef.current(alertEngine.getState(), taskEngine.getPerformanceScore());
       }
     });

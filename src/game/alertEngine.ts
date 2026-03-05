@@ -526,6 +526,22 @@ export class AlertEngine {
   getTotalIllness(): number {
     return this.state.total_illness;
   }
+
+  /**
+   * Called when the shift timer expires. Flushes all alerts still in "active"
+   * status — the player ran out of time without resolving them. Each is treated
+   * as missed: full illness_load applied, cascades spawned, consequence event emitted.
+   *
+   * "in_progress" alerts are left as-is: the player committed to an action even
+   * if the shift clock beat them to completion. No penalty for trying.
+   */
+  finalizeShift(): void {
+    for (const [id, alert] of Object.entries(this.state.alerts)) {
+      if (alert.status === "active") {
+        this.fireConsequence(id, "missed");
+      }
+    }
+  }
 }
 
 // ─── Event Types ──────────────────────────────────────────────────────────────
