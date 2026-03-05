@@ -1,0 +1,32 @@
+SafeShift
+Copyright (c) 2024 Paul Galjan (paulg@cleansheet.dev)
+
+---
+
+SCOPE OF THIS LICENSE
+
+This license applies to the source code and game data in this repository,
+specifically:
+
+  src/       — application source code
+  data/      — game scenario and alert data files
+  docs/      — documentation
+
+This license does NOT apply to art assets. All artwork is copyright
+© Eli Galjan, all rights reserved. See CREDITS.md for details.
+
+---
+
+CREATIVE COMMONS ATTRIBUTION 4.0 INTERNATIONAL
+
+The source code and game data listed above are licensed under the
+Creative Commons Attribution 4.0 International Public License.
+
+Full license text: https://creativecommons.org/licenses/by/4.0/legalcode
+
+Summary: You are free to share and adapt this material for any purpose,
+including commercially, provided you give appropriate credit, provide a
+link to the license, and indicate if changes were made.
+
+You may not apply legal terms or technological measures that legally
+restrict others from doing anything the license permits.

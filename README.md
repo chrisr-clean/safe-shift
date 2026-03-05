@@ -41,9 +41,11 @@ SafeShift is an attempt to fix that. It's free, it's engaging, and it's grounded
 
 ## License
 
-[Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/)
+**Source code and game data:** [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/) — free to use, share, and adapt with attribution.
 
-Free to use, share, and adapt with attribution.
+**Art assets:** Copyright © Eli Galjan. All rights reserved. Not included in the CC BY 4.0 license. Forks must replace or remove artwork.
+
+See [CREDITS.md](./CREDITS.md) for full details.
 
 ---
 
