@@ -1,16 +1,16 @@
 /**
  * TaskCard.tsx — SafeShift
  *
- * Operational job task in the player's queue. Visually distinct from AlertCards:
- * - Green left border instead of severity color
- * - Shows work progress bar when in_progress
- * - Shows expiry countdown
- * - No severity badge — tasks aren't safety-critical
+ * Operational job task in the player's queue. Visually distinct from
+ * AlertCards: green left border, task-specific progress + expiry logic.
+ *
+ * Structural colors use CSS variables. Task/success colors use the
+ * Cleansheet semantic color system — green identity preserved in both modes.
  */
 
 import type { ActiveTask } from "../game/taskEngine";
-
-const TASK_COLOR = "#4ade80"; // green — operationally normal, not a safety issue
+import { useTheme } from "../hooks/useTheme";
+import { TASK_SCALE, getSeverityScale, toHsl, toHslAlpha, type ColorMode } from "../lib/colors";
 
 interface Props {
   task: ActiveTask;
@@ -20,6 +20,9 @@ interface Props {
 }
 
 export default function TaskCard({ task, elapsed, progressFraction, onSelect }: Props) {
+  const { isDark } = useTheme();
+  const mode: ColorMode = isDark ? "dark" : "light";
+
   const { definition, status, expires_at_ms } = task;
   const isWorking = status === "in_progress";
 
@@ -28,37 +31,47 @@ export default function TaskCard({ task, elapsed, progressFraction, onSelect }: 
   const remainingMin = Math.floor(remainingMs / 60000);
   const remainingSec = Math.floor((remainingMs % 60000) / 1000);
   const expiryStr    = `${remainingMin}:${String(remainingSec).padStart(2, "0")}`;
-  const isUrgent     = remainingMs < 45000; // under 45 seconds
+  const isUrgent     = remainingMs < 45000;
 
   const hasPartialProgress = task.progress_ms > 0 && !isWorking;
+
+  const taskScale    = TASK_SCALE[mode];
+  const taskAccent   = toHsl(taskScale.accent);
+  const warnAccent   = toHsl(getSeverityScale("medium", mode).accent);
+
+  const borderColor  = isUrgent ? warnAccent : taskAccent;
+  const partialAccent = toHslAlpha(taskScale.accent, 0.5); // dimmed when interrupted
 
   return (
     <button
       style={{
         ...s.card,
-        borderLeftColor: isUrgent ? "#E8A838" : TASK_COLOR,
-        opacity: 1,
+        backgroundColor: "hsl(var(--card))",
+        color:           "hsl(var(--foreground))",
+        borderLeftColor: borderColor,
       }}
       onClick={() => onSelect(definition.task_id)}
       aria-label={`Job task: ${definition.title}. Tap to manage.`}
     >
       {/* Header row */}
       <div style={s.headerRow}>
-        <span style={s.typeLabel}>📋 job task</span>
-        {isWorking && <span style={s.workingBadge}>Working…</span>}
+        <span style={{ ...s.typeLabel, color: taskAccent }}>📋 job task</span>
+        {isWorking && (
+          <span style={{ ...s.workingBadge, color: taskAccent }}>Working…</span>
+        )}
       </div>
 
       {/* Title */}
       <p style={s.title}>{definition.title}</p>
 
-      {/* Progress bar — shown when in progress or partially done */}
+      {/* Progress bar */}
       {(isWorking || hasPartialProgress) && (
-        <div style={s.progressTrack}>
+        <div style={{ ...s.progressTrack, backgroundColor: "hsl(var(--secondary))" }}>
           <div
             style={{
               ...s.progressFill,
-              width: `${progressFraction * 100}%`,
-              backgroundColor: isWorking ? TASK_COLOR : "#4ade8088",
+              width:           `${progressFraction * 100}%`,
+              backgroundColor: isWorking ? taskAccent : partialAccent,
             }}
           />
         </div>
@@ -67,12 +80,14 @@ export default function TaskCard({ task, elapsed, progressFraction, onSelect }: 
       {/* Footer */}
       <div style={s.footer}>
         {hasPartialProgress && !isWorking && (
-          <span style={s.partial}>Interrupted — {Math.round(progressFraction * 100)}% done</span>
+          <span style={{ ...s.partial, color: "hsl(var(--muted-foreground))" }}>
+            Interrupted — {Math.round(progressFraction * 100)}% done
+          </span>
         )}
         <span
           style={{
             ...s.expiry,
-            color: isUrgent ? "#E8A838" : "#666",
+            color: isUrgent ? warnAccent : "hsl(var(--muted-foreground))",
             marginLeft: "auto",
           }}
         >
@@ -88,14 +103,12 @@ const s: Record<string, React.CSSProperties> = {
     display: "flex",
     flexDirection: "column",
     gap: "0.35rem",
-    backgroundColor: "#1a2332",
     border: "none",
     borderLeft: "4px solid transparent",
     borderRadius: 10,
     padding: "0.75rem 1rem",
     cursor: "pointer",
     textAlign: "left",
-    color: "#e8e8e8",
     width: "100%",
   },
   headerRow: {
@@ -105,13 +118,11 @@ const s: Record<string, React.CSSProperties> = {
   },
   typeLabel: {
     fontSize: "0.68rem",
-    color: "#4ade80",
     fontWeight: 600,
     letterSpacing: "0.04em",
   },
   workingBadge: {
     fontSize: "0.68rem",
-    color: "#4ade80",
     fontWeight: 700,
     letterSpacing: "0.04em",
   },
@@ -119,11 +130,9 @@ const s: Record<string, React.CSSProperties> = {
     margin: 0,
     fontSize: "0.9rem",
     fontWeight: 600,
-    color: "#d1d5db",
   },
   progressTrack: {
     height: 4,
-    backgroundColor: "#374151",
     borderRadius: 99,
     overflow: "hidden",
   },
@@ -139,7 +148,6 @@ const s: Record<string, React.CSSProperties> = {
   },
   partial: {
     fontSize: "0.7rem",
-    color: "#888",
   },
   expiry: {
     fontSize: "0.72rem",

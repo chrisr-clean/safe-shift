@@ -4,17 +4,21 @@
  * One active alert in the player's queue. Severity is communicated by
  * color + shape + animation — never color alone (see docs/game-design.md).
  *
- * Tapping the card selects it and opens the DecisionSheet.
+ * Structural colors (card surface, text) use CSS variables so they respond
+ * to the theme toggle. Severity accent colors use the Cleansheet semantic
+ * color system — same accent hues in both modes, adjusted lightness.
  */
 
 import type { ActiveAlert } from "../game/alertEngine";
 import { ALERT_TYPE_TO_ZONE, ZONES } from "../game/storeGraph";
-
-const SEVERITY_COLOR = {
-  critical: "#C85250",
-  medium:   "#E8A838",
-  low:      "#6BA3BE",
-} as const;
+import { useTheme } from "../hooks/useTheme";
+import {
+  getSeverityScale,
+  TASK_SCALE,
+  toHsl,
+  toHslAlpha,
+  type ColorMode,
+} from "../lib/colors";
 
 // Shape icons so severity is readable without color
 const SEVERITY_SHAPE = {
@@ -30,6 +34,9 @@ interface Props {
 }
 
 export default function AlertCard({ alert, elapsed, onSelect }: Props) {
+  const { isDark } = useTheme();
+  const mode: ColorMode = isDark ? "dark" : "light";
+
   const { definition, consequence_at_ms, acknowledged, status } = alert;
   const { severity, title, description, time_visible_to_player, alert_type } = definition;
 
@@ -37,30 +44,36 @@ export default function AlertCard({ alert, elapsed, onSelect }: Props) {
   const zoneLabel = ZONES.find((z) => z.id === zoneId)?.label ?? zoneId;
 
   const isWorking = status === "in_progress";
+  const shape     = SEVERITY_SHAPE[severity];
 
-  const color = SEVERITY_COLOR[severity];
-  const shape = SEVERITY_SHAPE[severity];
+  const accentScale = isWorking
+    ? TASK_SCALE[mode]
+    : getSeverityScale(severity, mode);
+
+  const accentColor      = toHsl(accentScale.accent);
+  const accentBg         = toHslAlpha(accentScale.accent, 0.13);
 
   // Work progress (0–1) while executing the chosen action
   const workFraction = isWorking && alert.work_required_ms && alert.work_started_at_ms !== undefined
     ? Math.min(1, (elapsed - alert.work_started_at_ms) / alert.work_required_ms)
     : 0;
 
-  // Countdown to consequence — only shown while waiting for player decision
-  const remainingMs = Math.max(0, consequence_at_ms - elapsed);
+  // Countdown to consequence — only shown while awaiting player decision
+  const remainingMs  = Math.max(0, consequence_at_ms - elapsed);
   const remainingMin = Math.floor(remainingMs / 60000);
   const remainingSec = Math.floor((remainingMs % 60000) / 1000);
   const countdownStr = `${remainingMin}:${String(remainingSec).padStart(2, "0")}`;
 
   const isUrgent = severity === "critical" && remainingMs < 60000 && !isWorking;
+  const urgentAccent = toHsl(getSeverityScale("critical", mode).accent);
 
   return (
     <button
       style={{
         ...s.card,
-        borderLeftColor: isWorking ? "#4ade80" : color,
-        opacity: 1,
-        cursor: isWorking ? "default" : "pointer",
+        backgroundColor: "hsl(var(--card))",
+        color:           "hsl(var(--foreground))",
+        borderLeftColor: accentColor,
       }}
       className={!isWorking && severity === "critical" ? "alert-critical" : undefined}
       onClick={() => !isWorking && onSelect(definition.alert_id)}
@@ -71,7 +84,7 @@ export default function AlertCard({ alert, elapsed, onSelect }: Props) {
       }
     >
       {/* Severity badge */}
-      <div style={{ ...s.badge, backgroundColor: (isWorking ? "#4ade80" : color) + "22", color: isWorking ? "#4ade80" : color }}>
+      <div style={{ ...s.badge, backgroundColor: accentBg, color: accentColor }}>
         <span style={s.badgeShape} aria-hidden>{isWorking ? "⟳" : shape}</span>
         <span style={s.badgeLabel}>{isWorking ? "RESOLVING" : severity.toUpperCase()}</span>
       </div>
@@ -82,38 +95,39 @@ export default function AlertCard({ alert, elapsed, onSelect }: Props) {
 
         {isWorking ? (
           // Work progress bar
-          <div style={s.progressTrack}>
-            <div
-              style={{
-                ...s.progressFill,
-                width: `${workFraction * 100}%`,
-              }}
-            />
+          <div style={{ ...s.progressTrack, backgroundColor: "hsl(var(--background))" }}>
+            <div style={{ ...s.progressFill, width: `${workFraction * 100}%`, backgroundColor: accentColor }} />
           </div>
         ) : (
-          <p style={s.description}>{description}</p>
+          <p style={{ ...s.description, color: "hsl(var(--muted-foreground))" }}>{description}</p>
         )}
 
         <div style={s.footer}>
-          <span style={s.alertType}>{alert_type}</span>
+          <span style={{ ...s.alertType, color: "hsl(var(--muted-foreground))" }}>
+            {alert_type}
+          </span>
           {!isWorking && (
-            <span style={s.zonePip}>📍 {zoneLabel}</span>
+            <span style={{ ...s.zonePip, color: "hsl(var(--muted-foreground))" }}>
+              📍 {zoneLabel}
+            </span>
           )}
 
           {isWorking && (
-            <span style={{ ...s.countdown, color: "#4ade80" }}>
+            <span style={{ ...s.countdown, color: accentColor }}>
               {alert.pending_option?.label ?? "Working…"}
             </span>
           )}
 
           {!isWorking && time_visible_to_player && (
-            <span style={{ ...s.countdown, color: isUrgent ? "#C85250" : "#888" }}>
+            <span style={{ ...s.countdown, color: isUrgent ? urgentAccent : "hsl(var(--muted-foreground))" }}>
               {remainingMs === 0 ? "Consequence imminent" : `${countdownStr} left`}
             </span>
           )}
 
           {!isWorking && !acknowledged && (
-            <span style={s.tapHint}>Tap to respond →</span>
+            <span style={{ ...s.tapHint, color: toHsl(getSeverityScale("low", mode).accent) }}>
+              Tap to respond →
+            </span>
           )}
         </div>
       </div>
@@ -126,14 +140,12 @@ const s: Record<string, React.CSSProperties> = {
     display: "flex",
     flexDirection: "column",
     gap: "0.5rem",
-    backgroundColor: "#1f2937",
     border: "none",
     borderLeft: "4px solid transparent",
     borderRadius: 10,
     padding: "0.85rem 1rem",
     cursor: "pointer",
     textAlign: "left",
-    color: "#e8e8e8",
     width: "100%",
   },
   badge: {
@@ -165,7 +177,6 @@ const s: Record<string, React.CSSProperties> = {
   description: {
     margin: 0,
     fontSize: "0.82rem",
-    color: "#aaa",
     lineHeight: 1.4,
     display: "-webkit-box",
     WebkitLineClamp: 2,
@@ -181,7 +192,6 @@ const s: Record<string, React.CSSProperties> = {
   },
   alertType: {
     fontSize: "0.7rem",
-    color: "#555",
     textTransform: "capitalize",
   },
   countdown: {
@@ -191,23 +201,19 @@ const s: Record<string, React.CSSProperties> = {
   },
   tapHint: {
     fontSize: "0.7rem",
-    color: "#6BA3BE",
     marginLeft: "auto",
   },
   zonePip: {
     fontSize: "0.68rem",
-    color: "#555",
   },
   progressTrack: {
     height: 6,
-    backgroundColor: "#111827",
     borderRadius: 99,
     overflow: "hidden",
     marginTop: "0.15rem",
   },
   progressFill: {
     height: "100%",
-    backgroundColor: "#4ade80",
     borderRadius: 99,
     transition: "width 0.5s linear",
   },
