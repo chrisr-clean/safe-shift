@@ -13,6 +13,7 @@
 import { useMemo } from "react";
 import type { ActiveAlert, ResolutionOption } from "../game/alertEngine";
 import type { Persona } from "./PersonaSelect";
+import { useOrientation } from "../hooks/useOrientation";
 
 const SEVERITY_COLOR = {
   critical: "#C85250",
@@ -46,6 +47,7 @@ function filterOptionsForPersona(
 }
 
 export default function DecisionSheet({ alert, persona, onDecide, onClose }: Props) {
+  const { isLandscape } = useOrientation();
   const { definition } = alert;
 
   // Filter by persona, then shuffle on open. useMemo so they don't re-shuffle on re-render.
@@ -65,7 +67,14 @@ export default function DecisionSheet({ alert, persona, onDecide, onClose }: Pro
 
   return (
     <div style={s.overlay} onClick={onClose}>
-      <div style={s.sheet} onClick={(e) => e.stopPropagation()}>
+      <div
+        style={{
+          ...s.sheet,
+          maxWidth: isLandscape ? 640 : 480,
+          maxHeight: isLandscape ? "90vh" : "80vh",
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Severity accent bar */}
         <div style={{ ...s.accent, backgroundColor: color }} />
 

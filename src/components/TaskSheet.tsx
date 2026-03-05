@@ -10,6 +10,7 @@
  */
 
 import type { ActiveTask } from "../game/taskEngine";
+import { useOrientation } from "../hooks/useOrientation";
 
 const TASK_COLOR = "#4ade80";
 
@@ -30,6 +31,7 @@ export default function TaskSheet({
   onInterrupt,
   onClose,
 }: Props) {
+  const { isLandscape } = useOrientation();
   const { definition, status } = task;
   const isWorking = status === "in_progress";
   const hasProgress = task.progress_ms > 0;
@@ -37,7 +39,14 @@ export default function TaskSheet({
 
   return (
     <div style={s.overlay} onClick={onClose}>
-      <div style={s.sheet} onClick={(e) => e.stopPropagation()}>
+      <div
+        style={{
+          ...s.sheet,
+          maxWidth: isLandscape ? 640 : 480,
+          maxHeight: isLandscape ? "90vh" : "80vh",
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Green accent bar */}
         <div style={s.accent} />
 

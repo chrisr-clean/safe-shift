@@ -10,6 +10,7 @@
 
 import { useState } from "react";
 import type { Persona } from "./PersonaSelect";
+import { useOrientation } from "../hooks/useOrientation";
 
 export interface ShiftSettings {
   durationMs: number;
@@ -66,6 +67,7 @@ interface Props {
 }
 
 export default function ShiftSettings({ persona, onStart, onBack }: Props) {
+  const { isLandscape } = useOrientation();
   const [durationIdx, setDurationIdx] = useState(2); // default: 10 min
   const [densityIdx, setDensityIdx]   = useState(1); // default: Normal
 
@@ -84,7 +86,7 @@ export default function ShiftSettings({ persona, onStart, onBack }: Props) {
   }
 
   return (
-    <div style={s.screen}>
+    <div style={{ ...s.screen, maxWidth: isLandscape ? 600 : 480 }}>
       <header style={s.header}>
         <button style={s.backBtn} onClick={onBack} aria-label="Back to persona select">
           ←
@@ -105,7 +107,7 @@ export default function ShiftSettings({ persona, onStart, onBack }: Props) {
       {/* Duration */}
       <section style={s.section}>
         <h2 style={s.sectionTitle}>How long?</h2>
-        <div style={s.optionGrid}>
+        <div style={{ ...s.optionGrid, gridTemplateColumns: isLandscape ? "repeat(4, 1fr)" : "1fr 1fr" }}>
           {DURATION_OPTIONS.map((opt, i) => (
             <button
               key={opt.label}
@@ -150,7 +152,7 @@ export default function ShiftSettings({ persona, onStart, onBack }: Props) {
       </section>
 
       {/* Start */}
-      <div style={s.footer}>
+      <div style={{ ...s.footer, maxWidth: isLandscape ? 600 : 480 }}>
         <button style={{ ...s.startBtn, backgroundColor: personaColor }} onClick={handleStart}>
           Start shift
         </button>

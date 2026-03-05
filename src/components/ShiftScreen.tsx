@@ -21,6 +21,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import type { Persona } from "./PersonaSelect";
 import type { ShiftSettings } from "./ShiftConfig";
+import { useOrientation } from "../hooks/useOrientation";
 import {
   AlertEngine,
   type ActiveAlert,
@@ -63,6 +64,7 @@ type ShiftPhase = "running" | "paused" | "ended";
 type PendingAction = { type: "alert" | "task"; id: string };
 
 export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
+  const { isLandscape } = useOrientation();
   const [elapsed, setElapsed]           = useState(0);
   const [activeAlerts, setActiveAlerts] = useState<ActiveAlert[]>([]);
   const [activeTasks, setActiveTasks]   = useState<ActiveTask[]>([]);
@@ -298,108 +300,99 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
 
   const perf = performanceRating(perfScore);
 
-  return (
-    <div style={s.screen}>
-      {/* ── Header ── */}
-      <header style={s.header}>
-        <div style={s.personaInfo}>
-          <span style={{ ...s.dot, backgroundColor: personaColor }} />
-          <div>
-            <span style={s.personaName}>{persona.name}</span>
-            <span style={s.personaRole}>{persona.role}</span>
+  // ── Shared sub-elements ─────────────────────────────────────────────────────
+
+  const headerEl = (
+    <header style={isLandscape ? { ...s.header, padding: "0.4rem 1rem" } : s.header}>
+      <div style={s.personaInfo}>
+        <span style={{ ...s.dot, backgroundColor: personaColor }} />
+        <div>
+          <span style={s.personaName}>{persona.name}</span>
+          <span style={s.personaRole}>{persona.role}</span>
+        </div>
+      </div>
+
+      <div style={s.rightHeader}>
+        <span style={{ ...s.perfLabel, color: perf.color }}>{perf.label}</span>
+        <span style={{ ...s.timer, color: timerColor }}>
+          {formatShiftTime(remaining)}
+        </span>
+        <button
+          style={s.pauseBtn}
+          onClick={togglePause}
+          aria-label={phase === "paused" ? "Resume shift" : "Pause shift"}
+        >
+          {phase === "paused" ? "▶" : "⏸"}
+        </button>
+      </div>
+    </header>
+  );
+
+  const progressEl = (
+    <div style={s.progressTrack}>
+      <div
+        style={{
+          ...s.progressFill,
+          width: `${(elapsed / config.durationMs) * 100}%`,
+          backgroundColor: timerColor,
+        }}
+      />
+    </div>
+  );
+
+  const queueEl = (
+    <div style={s.queueSection}>
+      {/* Safety alerts */}
+      {activeAlerts.length > 0 && (
+        <>
+          <div style={s.sectionHeader}>
+            <span style={s.sectionLabel}>Safety alerts</span>
+            <span style={s.alertCount}>{activeAlerts.length}</span>
           </div>
-        </div>
+          <div style={s.cardList}>
+            {activeAlerts.map((alert) => (
+              <AlertCard
+                key={alert.definition.alert_id}
+                alert={alert}
+                elapsed={elapsed}
+                onSelect={handleAlertSelect}
+              />
+            ))}
+          </div>
+        </>
+      )}
 
-        <div style={s.rightHeader}>
-          <span style={{ ...s.perfLabel, color: perf.color }}>{perf.label}</span>
-          <span style={{ ...s.timer, color: timerColor }}>
-            {formatShiftTime(remaining)}
-          </span>
-          <button
-            style={s.pauseBtn}
-            onClick={togglePause}
-            aria-label={phase === "paused" ? "Resume shift" : "Pause shift"}
-          >
-            {phase === "paused" ? "▶" : "⏸"}
-          </button>
-        </div>
-      </header>
+      {/* Job tasks */}
+      {activeTasks.length > 0 && (
+        <>
+          <div style={{ ...s.sectionHeader, marginTop: activeAlerts.length > 0 ? "1rem" : 0 }}>
+            <span style={{ ...s.sectionLabel, color: "#4ade80" }}>Job tasks</span>
+            <span style={s.taskCount}>{activeTasks.length}</span>
+          </div>
+          <div style={s.cardList}>
+            {activeTasks.map((task) => (
+              <TaskCard
+                key={task.definition.task_id}
+                task={task}
+                elapsed={elapsed}
+                progressFraction={
+                  taskEngineRef.current?.progressFraction(task, elapsed) ?? 0
+                }
+                onSelect={handleTaskSelect}
+              />
+            ))}
+          </div>
+        </>
+      )}
 
-      {/* ── Progress bar ── */}
-      <div style={s.progressTrack}>
-        <div
-          style={{
-            ...s.progressFill,
-            width: `${(elapsed / config.durationMs) * 100}%`,
-            backgroundColor: timerColor,
-          }}
-        />
-      </div>
+      {activeAlerts.length === 0 && activeTasks.length === 0 && (
+        <p style={s.queueClear}>Queue clear — enjoy it while it lasts.</p>
+      )}
+    </div>
+  );
 
-      {/* ── Store map with avatar ── */}
-      <div style={s.mapWrapper}>
-        <StoreMap
-          playerZone={playerZone}
-          travelState={travelState}
-          activeAlerts={activeAlerts}
-          activeTasks={activeTasks}
-          onZoneTap={handleZoneTap}
-          personaColor={personaColor}
-          personaInitial={persona.name[0]}
-        />
-      </div>
-
-      {/* ── Unified queue: alerts + tasks ── */}
-      <div style={s.queueSection}>
-
-        {/* Safety alerts */}
-        {activeAlerts.length > 0 && (
-          <>
-            <div style={s.sectionHeader}>
-              <span style={s.sectionLabel}>Safety alerts</span>
-              <span style={s.alertCount}>{activeAlerts.length}</span>
-            </div>
-            <div style={s.cardList}>
-              {activeAlerts.map((alert) => (
-                <AlertCard
-                  key={alert.definition.alert_id}
-                  alert={alert}
-                  elapsed={elapsed}
-                  onSelect={handleAlertSelect}
-                />
-              ))}
-            </div>
-          </>
-        )}
-
-        {/* Job tasks */}
-        {activeTasks.length > 0 && (
-          <>
-            <div style={{ ...s.sectionHeader, marginTop: activeAlerts.length > 0 ? "1rem" : 0 }}>
-              <span style={{ ...s.sectionLabel, color: "#4ade80" }}>Job tasks</span>
-              <span style={s.taskCount}>{activeTasks.length}</span>
-            </div>
-            <div style={s.cardList}>
-              {activeTasks.map((task) => (
-                <TaskCard
-                  key={task.definition.task_id}
-                  task={task}
-                  elapsed={elapsed}
-                  progressFraction={
-                    taskEngineRef.current?.progressFraction(task, elapsed) ?? 0
-                  }
-                  onSelect={handleTaskSelect}
-                />
-              ))}
-            </div>
-          </>
-        )}
-
-        {activeAlerts.length === 0 && activeTasks.length === 0 && (
-          <p style={s.queueClear}>Queue clear — enjoy it while it lasts.</p>
-        )}
-      </div>
-
+  const sheetsEl = (
+    <>
       {/* ── Pause overlay ── */}
       {phase === "paused" && (
         <div style={s.pauseOverlay}>
@@ -433,6 +426,61 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
           onClose={() => setSelectedTaskId(null)}
         />
       )}
+    </>
+  );
+
+  // ── Landscape layout ─────────────────────────────────────────────────────────
+
+  if (isLandscape) {
+    return (
+      <div style={s.screenLandscape}>
+        {headerEl}
+        {progressEl}
+        <div style={s.body}>
+          <div style={s.mapColumn}>
+            <StoreMap
+              playerZone={playerZone}
+              travelState={travelState}
+              activeAlerts={activeAlerts}
+              activeTasks={activeTasks}
+              onZoneTap={handleZoneTap}
+              personaColor={personaColor}
+              personaInitial={persona.name[0]}
+              height="100%"
+            />
+          </div>
+          <div style={s.queueColumn}>
+            {queueEl}
+          </div>
+        </div>
+        {sheetsEl}
+      </div>
+    );
+  }
+
+  // ── Portrait layout ──────────────────────────────────────────────────────────
+
+  return (
+    <div style={s.screen}>
+      {headerEl}
+      {progressEl}
+
+      {/* ── Store map with avatar ── */}
+      <div style={s.mapWrapper}>
+        <StoreMap
+          playerZone={playerZone}
+          travelState={travelState}
+          activeAlerts={activeAlerts}
+          activeTasks={activeTasks}
+          onZoneTap={handleZoneTap}
+          personaColor={personaColor}
+          personaInitial={persona.name[0]}
+          height={220}
+        />
+      </div>
+
+      {queueEl}
+      {sheetsEl}
     </div>
   );
 }
@@ -449,6 +497,32 @@ const s: Record<string, React.CSSProperties> = {
     flexDirection: "column",
     maxWidth: 480,
     margin: "0 auto",
+  },
+  screenLandscape: {
+    height: "100dvh",
+    backgroundColor: "#111827",
+    color: "#e8e8e8",
+    fontFamily: "'Segoe UI', system-ui, sans-serif",
+    display: "flex",
+    flexDirection: "column",
+    overflow: "hidden",
+  },
+  body: {
+    display: "flex",
+    flexDirection: "row",
+    flex: 1,
+    overflow: "hidden",
+  },
+  mapColumn: {
+    flex: "0 0 55%",
+    display: "flex",
+    flexDirection: "column",
+    borderRight: "1px solid #1f2937",
+    overflow: "hidden",
+  },
+  queueColumn: {
+    flex: 1,
+    overflowY: "auto",
   },
   header: {
     display: "flex",

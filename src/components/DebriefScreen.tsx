@@ -24,6 +24,7 @@ import type { EndOfShiftReport, CausalChainStep } from "../game/illnessCalculato
 import { performanceRating } from "../game/taskEngine";
 import type { Persona } from "./PersonaSelect";
 import type { ShiftSettings } from "./ShiftConfig";
+import { useOrientation } from "../hooks/useOrientation";
 
 interface Props {
   report: EndOfShiftReport;
@@ -40,6 +41,7 @@ export default function DebriefScreen({
   config,
   onPlayAgain,
 }: Props) {
+  const { isLandscape } = useOrientation();
   // Animated count-up for the illness number
   const [displayCount, setDisplayCount] = useState(0);
 
@@ -77,7 +79,7 @@ export default function DebriefScreen({
     report.total_illness === 0 && report.causal_chains.length === 0;
 
   return (
-    <div style={s.screen}>
+    <div style={{ ...s.screen, maxWidth: isLandscape ? 720 : 480 }}>
       {/* ── 1. Headline ─────────────────────────────────────────────────────── */}
       <section style={s.headline}>
         <p style={s.shiftLabel}>
@@ -183,7 +185,7 @@ export default function DebriefScreen({
       )}
 
       {/* ── Play again ───────────────────────────────────────────────────────── */}
-      <div style={s.footer}>
+      <div style={{ ...s.footer, maxWidth: isLandscape ? 720 : 480 }}>
         <button
           style={{ ...s.playAgainBtn, backgroundColor: personaColor }}
           onClick={onPlayAgain}

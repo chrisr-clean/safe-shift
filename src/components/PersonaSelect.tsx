@@ -8,6 +8,7 @@
 
 import { useState } from "react";
 import type { PersonaMechanicalModifiers } from "../game/alertEngine";
+import { useOrientation } from "../hooks/useOrientation";
 
 export type { PersonaMechanicalModifiers };
 
@@ -95,6 +96,7 @@ interface Props {
 }
 
 export default function PersonaSelect({ onSelect }: Props) {
+  const { isLandscape } = useOrientation();
   const [selected, setSelected] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState<string | null>(null);
 
@@ -111,14 +113,20 @@ export default function PersonaSelect({ onSelect }: Props) {
   const selectedPersona = PERSONAS.find((p) => p.id === selected) ?? null;
 
   return (
-    <div style={s.screen}>
+    <div style={{ ...s.screen, maxWidth: isLandscape ? 720 : 480 }}>
       <header style={s.header}>
         <h1 style={s.title}>SafeShift</h1>
         <p style={s.subtitle}>Pick your persona</p>
         <p style={s.hint}>This isn&rsquo;t cosmetic — your persona changes what you see and what you can do.</p>
       </header>
 
-      <div style={s.cardList}>
+      <div
+        style={{
+          ...s.cardList,
+          display: "grid",
+          gridTemplateColumns: isLandscape ? "1fr 1fr" : "1fr",
+        }}
+      >
         {PERSONAS.map((persona) => (
           <PersonaCard
             key={persona.id}
@@ -130,7 +138,7 @@ export default function PersonaSelect({ onSelect }: Props) {
       </div>
 
       {selected && (
-        <div style={s.footer}>
+        <div style={{ ...s.footer, maxWidth: isLandscape ? 720 : 480 }}>
           <button
             style={s.startButton}
             onClick={() => onSelect(selectedPersona!)}

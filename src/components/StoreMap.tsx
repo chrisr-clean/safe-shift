@@ -29,6 +29,7 @@ interface Props {
   onZoneTap: (zoneId: string) => void;
   personaColor: string;
   personaInitial: string;
+  height?: number | string;
 }
 
 // Zone background colors — distinct enough to read as separate areas
@@ -48,6 +49,7 @@ export default function StoreMap({
   onZoneTap,
   personaColor,
   personaInitial,
+  height,
 }: Props) {
   // Count alerts and tasks per zone
   const alertsByZone: Record<string, number> = {};
@@ -73,7 +75,7 @@ export default function StoreMap({
   const avatarTop  = avatarZone?.anchor.y ?? 50;
 
   return (
-    <div style={s.container}>
+    <div style={{ ...s.container, height: height ?? 220 }}>
       {/* Zone tiles */}
       {ZONES.map((zone) => {
         const alertCount    = alertsByZone[zone.id] ?? 0;
@@ -155,8 +157,6 @@ const s: Record<string, React.CSSProperties> = {
   container: {
     position: "relative",
     width: "100%",
-    height: 220,
-    margin: "0.75rem 0 0.25rem",
     userSelect: "none",
   },
   zone: {
