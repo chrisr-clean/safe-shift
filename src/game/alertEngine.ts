@@ -34,10 +34,11 @@ export type ConsequenceType =
 export type DecisionQuality = "best" | "acceptable" | "deferred" | "wrong";
 
 export type AlertStatus =
-  | "scheduled"  // Not yet visible to player
-  | "active"     // On player's alert queue
-  | "resolved"   // Player made a decision
-  | "missed"     // Consequence window elapsed without resolution
+  | "scheduled"    // Not yet visible to player
+  | "active"       // On player's alert queue, awaiting decision
+  | "in_progress"  // Player chose an option; work is being executed
+  | "resolved"     // Work complete; outcome applied
+  | "missed"       // Consequence window elapsed without resolution
   | "cascade_child"; // Spawned by a parent alert — only becomes active when parent fails
 
 export interface ResolutionOption {
@@ -50,6 +51,35 @@ export interface ResolutionOption {
   educational_note?: string;
   source?: string;
   deferred_consequence_delay_seconds?: number;
+  /** Semantic tags used to filter options per persona. e.g. ["log_and_report"] */
+  option_tags?: string[];
+}
+
+/**
+ * A quiet window during the shift when few or no alerts arrive.
+ * Task spawning is biased toward these windows so players have
+ * breathing room to do operational work.
+ */
+export interface TaskWindow {
+  start_ms: number;
+  end_ms: number;
+}
+
+/**
+ * Per-persona gameplay modifiers wired from data/personas.json.
+ * All fields optional — missing values mean "no modifier applied".
+ */
+export interface PersonaMechanicalModifiers {
+  /** Multiplier on total alert count. Carmen: 1.4 */
+  alert_volume_multiplier?: number;
+  /** Probability (0–1) that each low-severity alert is silently dropped from Darnell's queue. */
+  low_severity_miss_rate?: number;
+  /** Seconds added to each alert's consequence window — more time to react. Darnell: 10 */
+  response_window_bonus_seconds?: number;
+  /** Alert types on which persona-specific option filtering is applied. */
+  exclusive_decisions?: { alert_types: AlertType[] };
+  /** Movement speed multiplier. >1.0 = faster (Darnell 1.5×); <1.0 = slower (Maya 0.8×). Default 1.0. */
+  movement_speed?: number;
 }
 
 export interface DebriefContent {
@@ -95,6 +125,13 @@ export interface ActiveAlert {
   spawned_children: string[];
   /** Whether player acknowledged (tapped) the alert */
   acknowledged: boolean;
+  // ── Work-execution fields (set when status === "in_progress") ──
+  /** Option selected; outcome applied when work completes */
+  pending_option?: ResolutionOption;
+  /** Shift ms when work started */
+  work_started_at_ms?: number;
+  /** Required work duration in ms (severity-based) */
+  work_required_ms?: number;
 }
 
 export interface AlertEngineState {
@@ -109,19 +146,53 @@ export interface AlertEngineState {
 
 // ─── Engine ───────────────────────────────────────────────────────────────────
 
+// ─── Phase distribution constants ─────────────────────────────────────────────
+
+const PHASE_WEIGHTS = { opening: 0.05, building: 0.30, crunch: 0.45, endgame: 0.20 } as const;
+const PHASE_BOUNDS: Record<string, [number, number]> = {
+  opening:  [0.00, 0.20],
+  building: [0.20, 0.55],
+  crunch:   [0.55, 0.85],
+  endgame:  [0.85, 1.00],
+};
+
+/**
+ * Generates 3 staggered 40-second quiet windows in the 22%–82% range.
+ * The range is divided into equal thirds with one window per segment.
+ * Alert and task engines use these to create breathing room mid-shift.
+ */
+export function generateTaskWindows(durationMs: number): TaskWindow[] {
+  const WINDOW_MS = 40 * 1000;
+  const rangeStart = 0.22 * durationMs;
+  const rangeEnd   = 0.82 * durationMs;
+  const segLen     = (rangeEnd - rangeStart) / 3;
+
+  const windows: TaskWindow[] = [];
+  for (let i = 0; i < 3; i++) {
+    const segStart = rangeStart + i * segLen;
+    const segEnd   = segStart + segLen;
+    const start    = randomBetween(segStart, segEnd - WINDOW_MS);
+    windows.push({ start_ms: start, end_ms: start + WINDOW_MS });
+  }
+  return windows;
+}
+
 export class AlertEngine {
   private state: AlertEngineState;
   private definitions: Record<string, AlertDefinition>;
+  private modifiers: PersonaMechanicalModifiers;
   private listeners: Array<(event: AlertEngineEvent) => void> = [];
 
   constructor(
     alertDefinitions: AlertDefinition[],
     personaId: string,
-    environment: string
+    environment: string,
+    modifiers: PersonaMechanicalModifiers = {}
   ) {
     this.definitions = Object.fromEntries(
       alertDefinitions.map((a) => [a.alert_id, a])
     );
+    this.modifiers = modifiers;
 
     this.state = {
       environment,
@@ -138,46 +209,84 @@ export class AlertEngine {
   /**
    * Schedules non-cascade alerts visible to the current persona.
    *
-   * @param durationMs   Actual play time in ms. Spawn times from the JSON are
-   *                     designed for a 15-min shift and are scaled proportionally
-   *                     so alerts spread evenly across whatever duration is chosen.
-   * @param maxAlerts    Maximum number of alerts to schedule (density control).
-   *                     Alerts are prioritised by severity before trimming.
+   * Distributes alerts across 4 narrative arc phases (5/30/45/20%) so the shift
+   * has a quiet opening, a steady build, a crunch, and a slight endgame taper.
+   * Persona modifiers (volume multiplier, blind-spot miss rate, response bonus)
+   * are applied here at schedule time — not at display time.
+   *
+   * @param durationMs  Actual play time in ms. Phase bounds scale proportionally.
+   * @param maxAlerts   Base alert count before volume multiplier is applied.
+   * @returns           Sorted schedule array + task windows for taskEngine.
    */
   scheduleShift(
     durationMs: number = 15 * 60 * 1000,
     maxAlerts: number = 14
-  ): Array<{ alert_id: string; activate_at_ms: number }> {
+  ): { schedule: Array<{ alert_id: string; activate_at_ms: number }>; taskWindows: TaskWindow[] } {
     const BASE_DURATION_MS = 15 * 60 * 1000;
     const scale = durationMs / BASE_DURATION_MS;
 
-    // Collect all schedulable alerts for this persona
-    const candidates = Object.values(this.definitions).filter(
+    // Apply volume multiplier (Carmen gets 40% more alerts)
+    const effectiveMax = Math.round(maxAlerts * (this.modifiers.alert_volume_multiplier ?? 1));
+
+    // Collect schedulable alerts for this persona
+    let candidates = Object.values(this.definitions).filter(
       (def) =>
         !def.is_cascade_child &&
         def.persona_visibility.includes(this.state.persona_id) &&
         def.spawn_time_range !== null
     );
 
+    // Apply low_severity_miss_rate — Darnell's blind spot: alert never enters queue
+    const missRate = this.modifiers.low_severity_miss_rate ?? 0;
+    if (missRate > 0) {
+      candidates = candidates.filter(
+        (def) => def.severity !== "low" || Math.random() >= missRate
+      );
+    }
+
     // Prioritise by severity so trimming drops less critical alerts first
     const SEVERITY_ORDER = { critical: 0, medium: 1, low: 2 };
     const sorted = [...candidates].sort(
       (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]
     );
-    const selected = sorted.slice(0, maxAlerts);
+    const selected = sorted.slice(0, effectiveMax);
 
+    // Shuffle to avoid all high-severity alerts landing in the same phase
+    shuffleArray(selected);
+
+    // Generate quiet task windows; alerts will be nudged out of them
+    const taskWindows = generateTaskWindows(durationMs);
+
+    // Build weighted phase assignment array, then shuffle it
+    const phases: string[] = [];
+    const n = selected.length;
+    const phaseCounts = {
+      opening:  Math.max(n > 0 ? 1 : 0, Math.round(n * PHASE_WEIGHTS.opening)),
+      building: Math.round(n * PHASE_WEIGHTS.building),
+      crunch:   Math.round(n * PHASE_WEIGHTS.crunch),
+      endgame:  Math.round(n * PHASE_WEIGHTS.endgame),
+    };
+    for (const [phase, count] of Object.entries(phaseCounts)) {
+      for (let i = 0; i < count; i++) phases.push(phase);
+    }
+    // Adjust to exact length — add or trim from crunch
+    while (phases.length < n) phases.push("crunch");
+    phases.length = n;
+    shuffleArray(phases);
+
+    const bonusMs = (this.modifiers.response_window_bonus_seconds ?? 0) * 1000;
     const schedule: Array<{ alert_id: string; activate_at_ms: number }> = [];
 
-    for (const def of selected) {
-      const range = def.spawn_time_range!;
+    for (let i = 0; i < selected.length; i++) {
+      const def = selected[i];
+      const [pMin, pMax] = PHASE_BOUNDS[phases[i]];
 
-      // Scale spawn window to the chosen duration
-      const minMs = range.min_minutes * 60 * 1000 * scale;
-      const maxMs = range.max_minutes * 60 * 1000 * scale;
-      const activateAtMs = randomBetween(minMs, maxMs);
+      let activateAtMs = randomBetween(pMin * durationMs, pMax * durationMs);
+      // Nudge out of any quiet task window
+      activateAtMs = nudgePastWindows(activateAtMs, taskWindows);
 
-      // Scale the consequence window by the same factor
-      const consequenceWindowMs = def.time_to_consequence_seconds * 1000 * scale;
+      // Scale consequence window; Darnell gets extra response time
+      const consequenceWindowMs = def.time_to_consequence_seconds * 1000 * scale + bonusMs;
 
       this.state.alerts[def.alert_id] = {
         definition: def,
@@ -192,7 +301,10 @@ export class AlertEngine {
       schedule.push({ alert_id: def.alert_id, activate_at_ms: activateAtMs });
     }
 
-    return schedule.sort((a, b) => a.activate_at_ms - b.activate_at_ms);
+    return {
+      schedule: schedule.sort((a, b) => a.activate_at_ms - b.activate_at_ms),
+      taskWindows,
+    };
   }
 
   // ─── Tick ────────────────────────────────────────────────────────────────────
@@ -219,6 +331,18 @@ export class AlertEngine {
           }
           break;
 
+        case "in_progress":
+          // Consequence window is frozen — player committed to action.
+          // Complete work when elapsed time reaches the required duration.
+          if (
+            alert.work_started_at_ms !== undefined &&
+            alert.work_required_ms !== undefined &&
+            elapsedMs >= alert.work_started_at_ms + alert.work_required_ms
+          ) {
+            this.completeWork(id);
+          }
+          break;
+
         // resolved / missed / cascade_child: no further processing
       }
     }
@@ -239,6 +363,7 @@ export class AlertEngine {
 
   /**
    * Player selects a resolution option for an alert.
+   * Starts the work execution phase — outcome is applied when work completes.
    */
   resolveAlert(alertId: string, optionId: string): void {
     const alert = this.requireActive(alertId);
@@ -250,13 +375,29 @@ export class AlertEngine {
       throw new Error(`Unknown option "${optionId}" for alert "${alertId}"`);
     }
 
+    alert.status = "in_progress";
+    alert.pending_option = option;
+    alert.work_started_at_ms = this.state.shift_elapsed_ms;
+    alert.work_required_ms = workDurationMs(alert.definition);
+
+    this.emit({ type: "alert_work_started", alert_id: alertId, option_id: optionId });
+  }
+
+  // ─── Internal ────────────────────────────────────────────────────────────────
+
+  /**
+   * Work duration is complete — apply the outcome, fire cascades, emit resolved.
+   */
+  private completeWork(alertId: string): void {
+    const alert = this.state.alerts[alertId];
+    const option = alert.pending_option!;
+
     alert.status = "resolved";
     alert.chosen_option = option;
     alert.resolved_at_ms = this.state.shift_elapsed_ms;
     alert.illness_contribution = option.illness_delta;
     this.state.total_illness += option.illness_delta;
 
-    // Trigger any cascades defined on the chosen option
     for (const childId of option.cascade_triggers ?? []) {
       this.spawnCascadeChild(alertId, childId);
     }
@@ -264,13 +405,11 @@ export class AlertEngine {
     this.emit({
       type: "alert_resolved",
       alert_id: alertId,
-      option_id: optionId,
+      option_id: option.option_id,
       quality: option.quality,
       illness_delta: option.illness_delta,
     });
   }
-
-  // ─── Internal ────────────────────────────────────────────────────────────────
 
   private activateAlert(alertId: string): void {
     const alert = this.state.alerts[alertId];
@@ -371,10 +510,11 @@ export class AlertEngine {
     return this.state;
   }
 
+  /** Returns alerts the player should see: awaiting decision + work in progress. */
   getActiveAlerts(): ActiveAlert[] {
     return this.state.queue_order
       .map((id) => this.state.alerts[id])
-      .filter((a) => a.status === "active");
+      .filter((a) => a.status === "active" || a.status === "in_progress");
   }
 
   getAlertById(alertId: string): ActiveAlert | undefined {
@@ -391,6 +531,7 @@ export class AlertEngine {
 export type AlertEngineEvent =
   | { type: "alert_activated"; alert_id: string }
   | { type: "alert_acknowledged"; alert_id: string }
+  | { type: "alert_work_started"; alert_id: string; option_id: string }
   | {
       type: "alert_resolved";
       alert_id: string;
@@ -410,4 +551,35 @@ export type AlertEngineEvent =
 
 function randomBetween(minMs: number, maxMs: number): number {
   return Math.floor(Math.random() * (maxMs - minMs + 1)) + minMs;
+}
+
+/**
+ * How long the player spends executing their chosen action.
+ * Severity proxy: higher stakes = more involved procedure.
+ * Low: 20s (quick physical action), Medium: 40s, Critical: 60s.
+ */
+function workDurationMs(def: AlertDefinition): number {
+  const BASE_SECONDS = { low: 20, medium: 40, critical: 60 } as const;
+  return BASE_SECONDS[def.severity] * 1000;
+}
+
+/** Fisher-Yates in-place shuffle */
+function shuffleArray<T>(arr: T[]): void {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
+
+/**
+ * If `timeMs` lands inside a quiet task window, push it to 1 second after the
+ * window ends. Prevents alert bursts from colliding with task breathing room.
+ */
+function nudgePastWindows(timeMs: number, windows: TaskWindow[]): number {
+  for (const w of windows) {
+    if (timeMs >= w.start_ms && timeMs <= w.end_ms) {
+      return w.end_ms + 1000;
+    }
+  }
+  return timeMs;
 }

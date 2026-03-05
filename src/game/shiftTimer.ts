@@ -24,6 +24,24 @@ export type ShiftPhase =
   | "paused"
   | "ended";
 
+export type ShiftArcPhase = "opening" | "building" | "crunch" | "endgame";
+
+/**
+ * Returns the narrative arc phase for the current moment in the shift.
+ * Used by alertEngine to weight alert density across the shift.
+ *   opening  (0–20%):  quiet ramp-up
+ *   building (20–55%): steady accumulation
+ *   crunch   (55–85%): peak density
+ *   endgame  (85–100%): slight taper
+ */
+export function getShiftArcPhase(elapsedMs: number, durationMs: number): ShiftArcPhase {
+  const p = elapsedMs / durationMs;
+  if (p < 0.20) return "opening";
+  if (p < 0.55) return "building";
+  if (p < 0.85) return "crunch";
+  return "endgame";
+}
+
 export interface ShiftTimerState {
   phase: ShiftPhase;
   /** Total shift duration in milliseconds */
@@ -41,7 +59,7 @@ export type ShiftTimerEvent =
   | { type: "shift_paused"; elapsed_ms: number }
   | { type: "shift_resumed"; elapsed_ms: number }
   | { type: "shift_ended"; elapsed_ms: number }
-  | { type: "tick"; elapsed_ms: number; remaining_ms: number };
+  | { type: "tick"; elapsed_ms: number; remaining_ms: number; arc_phase: ShiftArcPhase };
 
 const SHIFT_DURATION_MS = 15 * 60 * 1000; // 15 minutes
 const TICK_INTERVAL_MS = 500; // UI update frequency
@@ -183,7 +201,7 @@ export class ShiftTimer {
     const elapsed = this.currentElapsed();
     const remaining = Math.max(0, this.state.duration_ms - elapsed);
 
-    this.emit({ type: "tick", elapsed_ms: elapsed, remaining_ms: remaining });
+    this.emit({ type: "tick", elapsed_ms: elapsed, remaining_ms: remaining, arc_phase: getShiftArcPhase(elapsed, this.state.duration_ms) });
 
     if (elapsed >= this.state.duration_ms) {
       this.endShift();

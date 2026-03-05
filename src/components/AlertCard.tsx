@@ -8,6 +8,7 @@
  */
 
 import type { ActiveAlert } from "../game/alertEngine";
+import { ALERT_TYPE_TO_ZONE, ZONES } from "../game/storeGraph";
 
 const SEVERITY_COLOR = {
   critical: "#C85250",
@@ -29,52 +30,89 @@ interface Props {
 }
 
 export default function AlertCard({ alert, elapsed, onSelect }: Props) {
-  const { definition, consequence_at_ms, acknowledged } = alert;
+  const { definition, consequence_at_ms, acknowledged, status } = alert;
   const { severity, title, description, time_visible_to_player, alert_type } = definition;
+
+  const zoneId    = ALERT_TYPE_TO_ZONE[alert_type];
+  const zoneLabel = ZONES.find((z) => z.id === zoneId)?.label ?? zoneId;
+
+  const isWorking = status === "in_progress";
 
   const color = SEVERITY_COLOR[severity];
   const shape = SEVERITY_SHAPE[severity];
 
-  // Countdown to consequence — only shown if definition says so
+  // Work progress (0–1) while executing the chosen action
+  const workFraction = isWorking && alert.work_required_ms && alert.work_started_at_ms !== undefined
+    ? Math.min(1, (elapsed - alert.work_started_at_ms) / alert.work_required_ms)
+    : 0;
+
+  // Countdown to consequence — only shown while waiting for player decision
   const remainingMs = Math.max(0, consequence_at_ms - elapsed);
   const remainingMin = Math.floor(remainingMs / 60000);
   const remainingSec = Math.floor((remainingMs % 60000) / 1000);
   const countdownStr = `${remainingMin}:${String(remainingSec).padStart(2, "0")}`;
 
-  const isUrgent = severity === "critical" && remainingMs < 60000;
+  const isUrgent = severity === "critical" && remainingMs < 60000 && !isWorking;
 
   return (
     <button
       style={{
         ...s.card,
-        borderLeftColor: color,
+        borderLeftColor: isWorking ? "#4ade80" : color,
         opacity: 1,
+        cursor: isWorking ? "default" : "pointer",
       }}
-      className={severity === "critical" ? "alert-critical" : undefined}
-      onClick={() => onSelect(definition.alert_id)}
-      aria-label={`${severity} alert: ${title}. Tap to respond.`}
+      className={!isWorking && severity === "critical" ? "alert-critical" : undefined}
+      onClick={() => !isWorking && onSelect(definition.alert_id)}
+      aria-label={
+        isWorking
+          ? `${title} — resolving`
+          : `${severity} alert: ${title}. Tap to respond.`
+      }
     >
       {/* Severity badge */}
-      <div style={{ ...s.badge, backgroundColor: color + "22", color }}>
-        <span style={s.badgeShape} aria-hidden>{shape}</span>
-        <span style={s.badgeLabel}>{severity.toUpperCase()}</span>
+      <div style={{ ...s.badge, backgroundColor: (isWorking ? "#4ade80" : color) + "22", color: isWorking ? "#4ade80" : color }}>
+        <span style={s.badgeShape} aria-hidden>{isWorking ? "⟳" : shape}</span>
+        <span style={s.badgeLabel}>{isWorking ? "RESOLVING" : severity.toUpperCase()}</span>
       </div>
 
       {/* Content */}
       <div style={s.content}>
         <p style={s.title}>{title}</p>
-        <p style={s.description}>{description}</p>
+
+        {isWorking ? (
+          // Work progress bar
+          <div style={s.progressTrack}>
+            <div
+              style={{
+                ...s.progressFill,
+                width: `${workFraction * 100}%`,
+              }}
+            />
+          </div>
+        ) : (
+          <p style={s.description}>{description}</p>
+        )}
 
         <div style={s.footer}>
           <span style={s.alertType}>{alert_type}</span>
+          {!isWorking && (
+            <span style={s.zonePip}>📍 {zoneLabel}</span>
+          )}
 
-          {time_visible_to_player && (
+          {isWorking && (
+            <span style={{ ...s.countdown, color: "#4ade80" }}>
+              {alert.pending_option?.label ?? "Working…"}
+            </span>
+          )}
+
+          {!isWorking && time_visible_to_player && (
             <span style={{ ...s.countdown, color: isUrgent ? "#C85250" : "#888" }}>
               {remainingMs === 0 ? "Consequence imminent" : `${countdownStr} left`}
             </span>
           )}
 
-          {!acknowledged && (
+          {!isWorking && !acknowledged && (
             <span style={s.tapHint}>Tap to respond →</span>
           )}
         </div>
@@ -155,5 +193,22 @@ const s: Record<string, React.CSSProperties> = {
     fontSize: "0.7rem",
     color: "#6BA3BE",
     marginLeft: "auto",
+  },
+  zonePip: {
+    fontSize: "0.68rem",
+    color: "#555",
+  },
+  progressTrack: {
+    height: 6,
+    backgroundColor: "#111827",
+    borderRadius: 99,
+    overflow: "hidden",
+    marginTop: "0.15rem",
+  },
+  progressFill: {
+    height: "100%",
+    backgroundColor: "#4ade80",
+    borderRadius: 99,
+    transition: "width 0.5s linear",
   },
 };

@@ -11,7 +11,8 @@
  */
 
 import { useMemo } from "react";
-import type { ActiveAlert } from "../game/alertEngine";
+import type { ActiveAlert, ResolutionOption } from "../game/alertEngine";
+import type { Persona } from "./PersonaSelect";
 
 const SEVERITY_COLOR = {
   critical: "#C85250",
@@ -21,17 +22,39 @@ const SEVERITY_COLOR = {
 
 interface Props {
   alert: ActiveAlert;
+  persona: Persona;
   onDecide: (alertId: string, optionId: string) => void;
   onClose: () => void;
 }
 
-export default function DecisionSheet({ alert, onDecide, onClose }: Props) {
+/**
+ * Filters decision options based on persona mechanics.
+ * Darnell can't see log_and_report options on contamination/documentation alerts —
+ * he doesn't know the proper procedure, so the option simply isn't available to him.
+ */
+function filterOptionsForPersona(
+  options: ResolutionOption[],
+  alert: ActiveAlert,
+  persona: Persona
+): ResolutionOption[] {
+  const restricted = persona.mechanical_modifiers?.exclusive_decisions?.alert_types ?? [];
+  if (!restricted.includes(alert.definition.alert_type)) return options;
+  if (persona.id === "darnell") {
+    return options.filter((o) => !o.option_tags?.includes("log_and_report"));
+  }
+  return options;
+}
+
+export default function DecisionSheet({ alert, persona, onDecide, onClose }: Props) {
   const { definition } = alert;
 
-  // Shuffle options on open. useMemo so they don't re-shuffle on re-render.
+  // Filter by persona, then shuffle on open. useMemo so they don't re-shuffle on re-render.
   const shuffledOptions = useMemo(
-    () => [...definition.resolution_options].sort(() => Math.random() - 0.5),
-    [definition.alert_id] // eslint-disable-line react-hooks/exhaustive-deps
+    () =>
+      [...filterOptionsForPersona(definition.resolution_options, alert, persona)].sort(
+        () => Math.random() - 0.5
+      ),
+    [definition.alert_id, persona.id] // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const color = SEVERITY_COLOR[definition.severity];

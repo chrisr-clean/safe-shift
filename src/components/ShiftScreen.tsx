@@ -6,9 +6,14 @@
  *
  * Layout (mobile-first):
  *   [Header: persona + countdown timer + performance indicator]
- *   [Game world: top-down grocery store zones with alert indicators]
+ *   [StoreMap: top-down grocery store with avatar + alert/task badges]
  *   [Queue: safety alerts (red/orange) and job tasks (green) interleaved]
  *   [Decision sheet or Task sheet: bottom sheet on card tap]
+ *
+ * Movement: the player's avatar must physically travel to a zone before
+ * they can respond to alerts or start tasks there. Travel takes real shift
+ * time. Tapping an alert or task while in the wrong zone queues travel
+ * and auto-opens on arrival.
  *
  * See docs/game-design.md for design rationale.
  */
@@ -33,6 +38,9 @@ import AlertCard from "./AlertCard";
 import DecisionSheet from "./DecisionSheet";
 import TaskCard from "./TaskCard";
 import TaskSheet from "./TaskSheet";
+import StoreMap from "./StoreMap";
+import type { TravelState } from "./StoreMap";
+import { ALERT_TYPE_TO_ZONE, findPath, getTravelMs } from "../game/storeGraph";
 import alertsRaw from "../../data/alerts-grocery.json";
 import tasksRaw  from "../../data/tasks-grocery.json";
 
@@ -44,15 +52,6 @@ const TASK_DEFINITIONS = (
   tasksRaw as { _meta: unknown; tasks: TaskDefinition[] }
 ).tasks;
 
-// Maps alert types to grocery store zones for the game world display
-const ALERT_TYPE_TO_ZONE: Record<string, string> = {
-  temperature:   "walkin",
-  contamination: "deli",
-  receiving:     "dock",
-  documentation: "office",
-  personnel:     "floor",
-};
-
 interface Props {
   persona: Persona;
   config: ShiftSettings;
@@ -60,6 +59,8 @@ interface Props {
 }
 
 type ShiftPhase = "running" | "paused" | "ended";
+
+type PendingAction = { type: "alert" | "task"; id: string };
 
 export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
   const [elapsed, setElapsed]           = useState(0);
@@ -70,15 +71,27 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
   const [perfScore, setPerfScore]       = useState(100);
   const [phase, setPhase]               = useState<ShiftPhase>("running");
 
+  // Movement state
+  const [playerZone, setPlayerZone]     = useState<string>("floor");
+  const [travelState, setTravelState]   = useState<TravelState | null>(null);
+  const playerZoneRef  = useRef("floor");
+  const travelStateRef = useRef<TravelState | null>(null);
+  const pendingActionRef = useRef<PendingAction | null>(null);
+
   const alertEngineRef = useRef<AlertEngine | null>(null);
   const taskEngineRef  = useRef<TaskEngine  | null>(null);
   const timerRef       = useRef<ShiftTimer  | null>(null);
+  const readingPausedRef = useRef(false);
 
   const onShiftEndRef = useRef(onShiftEnd);
   useEffect(() => { onShiftEndRef.current = onShiftEnd; }, [onShiftEnd]);
 
+  const movementSpeed = persona.mechanical_modifiers?.movement_speed ?? 1.0;
+
+  // ── Engine setup ─────────────────────────────────────────────────────────────
+
   useEffect(() => {
-    const alertEngine = new AlertEngine(ALERT_DEFINITIONS, persona.id, "grocery_store");
+    const alertEngine = new AlertEngine(ALERT_DEFINITIONS, persona.id, "grocery_store", persona.mechanical_modifiers);
     const taskEngine  = new TaskEngine(TASK_DEFINITIONS, persona.id);
     const timer       = new ShiftTimer(Date.now().toString(), config.durationMs);
 
@@ -86,8 +99,8 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
     taskEngineRef.current  = taskEngine;
     timerRef.current       = timer;
 
-    alertEngine.scheduleShift(config.durationMs, config.maxAlerts);
-    taskEngine.scheduleShift(config.durationMs, Math.ceil(config.maxAlerts * 0.6));
+    const { taskWindows } = alertEngine.scheduleShift(config.durationMs, config.maxAlerts);
+    taskEngine.scheduleShift(config.durationMs, Math.ceil(config.maxAlerts * 0.6), taskWindows);
 
     const unsubTimer = timer.on((event) => {
       if (event.type === "tick") {
@@ -112,12 +125,96 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
     };
   }, [persona.id, config.durationMs, config.maxAlerts]);
 
+  // ── Travel completion ─────────────────────────────────────────────────────────
+  // Checked on every elapsed tick so arrival is detected promptly.
+
+  useEffect(() => {
+    const ts = travelState;
+    if (!ts) return;
+    if (elapsed < ts.startedAt + ts.durationMs) return;
+
+    // Arrived
+    playerZoneRef.current = ts.to;
+    setPlayerZone(ts.to);
+    travelStateRef.current = null;
+    setTravelState(null);
+
+    const action = pendingActionRef.current;
+    pendingActionRef.current = null;
+    if (action) executePendingAction(action);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [elapsed, travelState]);
+
+  // ── Movement helpers ──────────────────────────────────────────────────────────
+
+  function executePendingAction(action: PendingAction) {
+    if (action.type === "alert") {
+      const alert = alertEngineRef.current?.getAlertById(action.id);
+      if (alert && alert.status === "active") {
+        alertEngineRef.current?.acknowledgeAlert(action.id);
+        setSelectedAlertId(action.id);
+        setSelectedTaskId(null);
+        if (timerRef.current?.isRunning()) {
+          readingPausedRef.current = true;
+          timerRef.current.pause();
+        }
+      }
+    } else {
+      setSelectedTaskId(action.id);
+      setSelectedAlertId(null);
+    }
+  }
+
+  function navigateTo(targetZone: string, pendingAction?: PendingAction) {
+    if (playerZoneRef.current === targetZone) {
+      if (pendingAction) executePendingAction(pendingAction);
+      return;
+    }
+    const { path } = findPath(playerZoneRef.current, targetZone);
+    const durationMs = getTravelMs(playerZoneRef.current, targetZone, movementSpeed);
+    const ts: TravelState = {
+      from: playerZoneRef.current,
+      to: targetZone,
+      path,
+      startedAt: elapsed,
+      durationMs,
+    };
+    travelStateRef.current = ts;
+    setTravelState(ts);
+    if (pendingAction) pendingActionRef.current = pendingAction;
+  }
+
   // ── Alert handlers ──────────────────────────────────────────────────────────
 
   const handleAlertSelect = useCallback((alertId: string) => {
-    alertEngineRef.current?.acknowledgeAlert(alertId);
-    setSelectedAlertId(alertId);
-    setSelectedTaskId(null);
+    const alert = alertEngineRef.current?.getAlertById(alertId);
+    if (!alert) return;
+    const targetZone = ALERT_TYPE_TO_ZONE[alert.definition.alert_type] ?? "floor";
+
+    if (playerZoneRef.current === targetZone) {
+      // In zone — open sheet and pause clock
+      alertEngineRef.current?.acknowledgeAlert(alertId);
+      setSelectedAlertId(alertId);
+      setSelectedTaskId(null);
+      const timer = timerRef.current;
+      if (timer?.isRunning()) {
+        readingPausedRef.current = true;
+        timer.pause();
+      }
+    } else {
+      // Wrong zone — navigate there, auto-open on arrival
+      navigateTo(targetZone, { type: "alert", id: alertId });
+    }
+  // navigateTo uses elapsed which changes — but this is acceptable: travel startedAt
+  // will be the elapsed value at the moment the player taps the card.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [elapsed]);
+
+  const resumeAfterReading = useCallback(() => {
+    if (readingPausedRef.current) {
+      readingPausedRef.current = false;
+      timerRef.current?.resume();
+    }
   }, []);
 
   const handleDecision = useCallback((alertId: string, optionId: string) => {
@@ -126,14 +223,24 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
     engine.resolveAlert(alertId, optionId);
     setActiveAlerts([...engine.getActiveAlerts()]);
     setSelectedAlertId(null);
-  }, []);
+    resumeAfterReading();
+  }, [resumeAfterReading]);
 
   // ── Task handlers ───────────────────────────────────────────────────────────
 
   const handleTaskSelect = useCallback((taskId: string) => {
-    setSelectedTaskId(taskId);
-    setSelectedAlertId(null);
-  }, []);
+    const task = taskEngineRef.current?.getTaskById(taskId);
+    if (!task) return;
+    const targetZone = task.definition.zone_id ?? "floor";
+
+    if (playerZoneRef.current === targetZone) {
+      setSelectedTaskId(taskId);
+      setSelectedAlertId(null);
+    } else {
+      navigateTo(targetZone, { type: "task", id: taskId });
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [elapsed]);
 
   const handleTaskStart = useCallback((taskId: string) => {
     const engine = taskEngineRef.current;
@@ -149,6 +256,15 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
     engine.interruptWork(taskId, timerRef.current ? timerRef.current.getElapsed() : 0);
     setActiveTasks([...engine.getActiveTasks()]);
   }, []);
+
+  // ── Zone tap on map ──────────────────────────────────────────────────────────
+
+  const handleZoneTap = useCallback((zoneId: string) => {
+    // Ignore taps while already traveling (no interrupt)
+    if (travelStateRef.current) return;
+    navigateTo(zoneId);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [elapsed]);
 
   // ── Pause ───────────────────────────────────────────────────────────────────
 
@@ -169,12 +285,6 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
 
   const personaColor =
     { maya: "#6BA3BE", darnell: "#E8A838", carmen: "#C85250" }[persona.id] ?? "#fff";
-
-  const alertZones = new Set(activeAlerts.map((a) => ALERT_TYPE_TO_ZONE[a.definition.alert_type]));
-  const criticalZones = new Set(
-    activeAlerts.filter((a) => a.definition.severity === "critical")
-      .map((a) => ALERT_TYPE_TO_ZONE[a.definition.alert_type])
-  );
 
   const selectedAlert = selectedAlertId
     ? (activeAlerts.find((a) => a.definition.alert_id === selectedAlertId) ??
@@ -225,8 +335,18 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
         />
       </div>
 
-      {/* ── Game world ── */}
-      <GameWorld alertZones={alertZones} criticalZones={criticalZones} />
+      {/* ── Store map with avatar ── */}
+      <div style={s.mapWrapper}>
+        <StoreMap
+          playerZone={playerZone}
+          travelState={travelState}
+          activeAlerts={activeAlerts}
+          activeTasks={activeTasks}
+          onZoneTap={handleZoneTap}
+          personaColor={personaColor}
+          personaInitial={persona.name[0]}
+        />
+      </div>
 
       {/* ── Unified queue: alerts + tasks ── */}
       <div style={s.queueSection}>
@@ -293,8 +413,9 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
       {selectedAlert && selectedAlertId && (
         <DecisionSheet
           alert={selectedAlert}
+          persona={persona}
           onDecide={handleDecision}
-          onClose={() => setSelectedAlertId(null)}
+          onClose={() => { setSelectedAlertId(null); resumeAfterReading(); }}
         />
       )}
 
@@ -311,54 +432,6 @@ export default function ShiftScreen({ persona, config, onShiftEnd }: Props) {
           onClose={() => setSelectedTaskId(null)}
         />
       )}
-    </div>
-  );
-}
-
-// ─── Game World ───────────────────────────────────────────────────────────────
-
-const ZONES = [
-  { id: "walkin", label: "Walk-in Cooler", emoji: "❄️", col: 1, row: 1 },
-  { id: "deli",   label: "Deli Counter",   emoji: "🔪", col: 2, row: 1 },
-  { id: "dock",   label: "Receiving Dock", emoji: "📦", col: 1, row: 2 },
-  { id: "floor",  label: "Sales Floor",    emoji: "🛒", col: 2, row: 2 },
-] as const;
-
-function GameWorld({
-  alertZones,
-  criticalZones,
-}: {
-  alertZones: Set<string>;
-  criticalZones: Set<string>;
-}) {
-  return (
-    <div style={gw.world}>
-      <div style={gw.grid}>
-        {ZONES.map((zone) => {
-          const hasAlert   = alertZones.has(zone.id);
-          const isCritical = criticalZones.has(zone.id);
-          const color = isCritical ? "#C85250" : "#E8A838";
-
-          return (
-            <div
-              key={zone.id}
-              style={{
-                ...gw.zone,
-                borderColor: hasAlert ? color : "#1f2937",
-              }}
-            >
-              <span style={gw.zoneEmoji} aria-hidden>{zone.emoji}</span>
-              <span style={gw.zoneLabel}>{zone.label}</span>
-              {hasAlert && (
-                <div style={gw.indicatorWrap} aria-hidden>
-                  <div style={{ ...gw.dot, backgroundColor: color }} className="zone-ping" />
-                  <div style={{ ...gw.dot, backgroundColor: color, position: "absolute" }} />
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
     </div>
   );
 }
@@ -439,6 +512,9 @@ const s: Record<string, React.CSSProperties> = {
     borderRadius: 99,
     transition: "width 0.5s linear, background-color 1s",
   },
+  mapWrapper: {
+    padding: "0 1rem",
+  },
   queueSection: {
     flex: 1,
     padding: "0.5rem 1rem 1.5rem",
@@ -510,53 +586,5 @@ const s: Record<string, React.CSSProperties> = {
     fontSize: "1rem",
     fontWeight: 700,
     cursor: "pointer",
-  },
-};
-
-const gw: Record<string, React.CSSProperties> = {
-  world: {
-    padding: "0.75rem 1rem 0.25rem",
-  },
-  grid: {
-    display: "grid",
-    gridTemplateColumns: "1fr 1fr",
-    gap: "0.5rem",
-  },
-  zone: {
-    backgroundColor: "#1f2937",
-    borderRadius: 10,
-    border: "2px solid transparent",
-    padding: "0.6rem 0.75rem",
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-start",
-    gap: "0.2rem",
-    position: "relative",
-    transition: "border-color 0.3s",
-    minHeight: 64,
-  },
-  zoneEmoji: {
-    fontSize: "1.1rem",
-    lineHeight: 1,
-  },
-  zoneLabel: {
-    fontSize: "0.7rem",
-    color: "#aaa",
-    lineHeight: 1.3,
-  },
-  indicatorWrap: {
-    position: "absolute",
-    top: 8,
-    right: 8,
-    width: 10,
-    height: 10,
-  },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: "50%",
-    position: "absolute",
-    top: 0,
-    left: 0,
   },
 };

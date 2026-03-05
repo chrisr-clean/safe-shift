@@ -7,6 +7,9 @@
  */
 
 import { useState } from "react";
+import type { PersonaMechanicalModifiers } from "../game/alertEngine";
+
+export type { PersonaMechanicalModifiers };
 
 export interface Persona {
   id: string;
@@ -18,6 +21,7 @@ export interface Persona {
   difficulty_profile: string;
   teaching_focus: string;
   color: string;
+  mechanical_modifiers: PersonaMechanicalModifiers;
 }
 
 // Pulled from data/personas.json — mechanical modifiers live there, display data here.
@@ -34,6 +38,8 @@ const PERSONAS: Persona[] = [
       "Fewer critical misses on temperature, but slow response creates its own cascade risk.",
     teaching_focus: "Temperature monitoring, allergen management, equipment sanitation",
     color: "#6BA3BE",
+    // Maya: methodical and detail-oriented — slower movement, but catches temperature issues
+    mechanical_modifiers: { movement_speed: 0.8 },
   },
   {
     id: "darnell",
@@ -47,6 +53,16 @@ const PERSONAS: Persona[] = [
       "May not see every alert. Gaps only become visible in the debrief.",
     teaching_focus: "FIFO, receiving inspection, contamination awareness",
     color: "#E8A838",
+    // Darnell: fast mover (1.5× speed) but misses low-severity alerts and cuts corners.
+    // 35% chance each low-severity alert is silently dropped (blind spot);
+    // 10s extra on every consequence window (moves fast, but cuts corners);
+    // log-and-report options hidden on contamination/documentation alerts.
+    mechanical_modifiers: {
+      movement_speed: 1.5,
+      low_severity_miss_rate: 0.35,
+      response_window_bonus_seconds: 10,
+      exclusive_decisions: { alert_types: ["documentation", "contamination"] },
+    },
   },
   {
     id: "carmen",
@@ -61,6 +77,11 @@ const PERSONAS: Persona[] = [
     teaching_focus:
       "Food safety management systems, supervisor accountability, personnel hygiene",
     color: "#C85250",
+    // Carmen: 40% more alerts than baseline — she owns her staff's mistakes too.
+    // NPC delegation deferred to a future feature.
+    mechanical_modifiers: {
+      alert_volume_multiplier: 1.4,
+    },
   },
 ];
 

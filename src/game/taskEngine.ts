@@ -21,12 +21,16 @@
  * See data/tasks-grocery.json for grocery store task definitions.
  */
 
+import type { TaskWindow } from "./alertEngine";
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface TaskDefinition {
   task_id: string;
   title: string;
   description: string;
+  /** Which zone the player must be in to start this task */
+  zone_id: string;
   /** How long the player must actively work to complete the task (in JSON seconds, scaled at runtime) */
   duration_seconds: number;
   /** How long the task stays available before auto-expiring (in JSON seconds, scaled at runtime) */
@@ -104,7 +108,18 @@ export class TaskEngine {
 
   // ─── Scheduling ─────────────────────────────────────────────────────────────
 
-  scheduleShift(durationMs: number = BASE_DURATION_MS, maxTasks: number = 8): void {
+  /**
+   * Schedules job tasks for the shift.
+   *
+   * @param taskWindows  Quiet windows from alertEngine.scheduleShift(). 70% of tasks
+   *                     are biased to spawn just before a window (up to 20s before start)
+   *                     so players have tasks ready to work on during breathing room.
+   */
+  scheduleShift(
+    durationMs: number = BASE_DURATION_MS,
+    maxTasks: number = 8,
+    taskWindows: TaskWindow[] = []
+  ): void {
     const scale = durationMs / BASE_DURATION_MS;
 
     const candidates = this.definitions.filter((def) =>
@@ -118,9 +133,18 @@ export class TaskEngine {
     const selected = sorted.slice(0, maxTasks);
 
     for (const def of selected) {
-      const minMs = def.spawn_time_range.min_minutes * 60 * 1000 * scale;
-      const maxMs = def.spawn_time_range.max_minutes * 60 * 1000 * scale;
-      const activateAtMs = randomBetween(minMs, maxMs);
+      let activateAtMs: number;
+
+      if (taskWindows.length > 0 && Math.random() < 0.70) {
+        // Spawn up to 20s before a randomly chosen quiet window
+        const w = taskWindows[Math.floor(Math.random() * taskWindows.length)];
+        const earliestMs = Math.max(0, w.start_ms - 20 * 1000);
+        activateAtMs = randomBetween(earliestMs, w.start_ms);
+      } else {
+        const minMs = def.spawn_time_range.min_minutes * 60 * 1000 * scale;
+        const maxMs = def.spawn_time_range.max_minutes * 60 * 1000 * scale;
+        activateAtMs = randomBetween(minMs, maxMs);
+      }
 
       const windowMs = def.window_seconds * 1000 * scale;
       const durationScaledMs = def.duration_seconds * 1000 * scale;

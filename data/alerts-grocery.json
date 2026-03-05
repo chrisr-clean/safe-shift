@@ -370,7 +370,8 @@
           "quality": "best",
           "outcome": "Slicer sanitized. No further cross-contamination.",
           "illness_delta": 0,
-          "cascade_triggers": []
+          "cascade_triggers": [],
+          "option_tags": ["log_and_report"]
         },
         {
           "option_id": "slicer_acceptable",
@@ -419,7 +420,8 @@
           "quality": "best",
           "outcome": "Cross-contact prevented.",
           "illness_delta": 0,
-          "cascade_triggers": []
+          "cascade_triggers": [],
+          "option_tags": ["log_and_report"]
         },
         {
           "option_id": "allergen_wrong",
@@ -557,7 +559,8 @@
           "quality": "best",
           "outcome": "Log accurate. Regulatory exposure minimized.",
           "illness_delta": 0,
-          "cascade_triggers": []
+          "cascade_triggers": [],
+          "option_tags": ["log_and_report"]
         },
         {
           "option_id": "log_wrong",
