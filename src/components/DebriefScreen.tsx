@@ -80,7 +80,7 @@ export default function DebriefScreen({
   onPlayAgain,
 }: Props) {
   const { isLandscape }   = useOrientation();
-  const { isDark }        = useTheme();
+  const { isDark, toggle } = useTheme();
   const mode: ColorMode   = isDark ? "dark" : "light";
 
   const [displayCount, setDisplayCount] = useState(0);
@@ -125,9 +125,19 @@ export default function DebriefScreen({
     >
       {/* ── 1. Headline ─────────────────────────────────────────────────── */}
       <section
-        className="text-center px-6 pt-10 pb-6"
+        className="text-center px-6 pt-6 pb-6"
         style={{ borderBottom: "1px solid hsl(var(--border))" }}
       >
+        <div className="flex justify-end mb-2">
+          <button
+            className="text-base px-2 py-1 rounded"
+            style={{ color: "hsl(var(--muted-foreground))", background: "none", border: "none", cursor: "pointer" }}
+            onClick={toggle}
+            aria-label="Toggle theme"
+          >
+            {isDark ? "☀" : "☾"}
+          </button>
+        </div>
         <p
           className="text-xs font-semibold uppercase tracking-widest mb-4"
           style={{ color: "hsl(var(--muted-foreground))" }}

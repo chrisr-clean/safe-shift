@@ -315,10 +315,23 @@ export class AlertEngine {
       schedule.push({ alert_id: def.alert_id, activate_at_ms: activateAtMs });
     }
 
-    return {
-      schedule: schedule.sort((a, b) => a.activate_at_ms - b.activate_at_ms),
-      taskWindows,
-    };
+    schedule.sort((a, b) => a.activate_at_ms - b.activate_at_ms);
+
+    // Guarantee at least one alert fires within the first 15 real seconds so
+    // the player gets immediate feedback regardless of shift length.
+    const FIRST_FIRE_GUARANTEE_MS = 15_000;
+    if (schedule.length > 0 && schedule[0].activate_at_ms > FIRST_FIRE_GUARANTEE_MS) {
+      const entry  = schedule[0];
+      const alert  = this.state.alerts[entry.alert_id];
+      const responseWindow = alert.consequence_at_ms - alert.activated_at_ms;
+      const newTime = randomBetween(5_000, 12_000);
+      alert.activated_at_ms   = newTime;
+      alert.consequence_at_ms = newTime + responseWindow;
+      entry.activate_at_ms    = newTime;
+      schedule.sort((a, b) => a.activate_at_ms - b.activate_at_ms);
+    }
+
+    return { schedule, taskWindows };
   }
 
   // ─── Tick ────────────────────────────────────────────────────────────────────
